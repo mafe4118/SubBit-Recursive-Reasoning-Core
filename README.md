@@ -43,6 +43,19 @@ Practical `torch-directml` workarounds verified by unit tests in `tests/`:
 
 ---
 
+## Training Summary (Hardware, Data & Token Budgets)
+
+| Version | Architecture (`d × blocks × K`) | Pretrain Corpus & Budget | QAT & SFT Budget | Hardware | Final Core Size |
+| :--- | :---: | :--- | :--- | :---: | :---: |
+| **v1–v5** | `256–384 × 1 × 4` (`4k` vocab) | `TinyStories` (~5–10M tok) | Dolly / SmolTalk SFT | Local RX 6600 (DirectML) | `70–140 KB` (`0.50 BPW`) |
+| **v7** | `384 × 2 × 4` (`4k` vocab) | `FineWeb-Edu` + `SimpleWiki` + `SmolTalk` (`15.9M` tok) | `0.75 BPW` Dual-SVID QAT + Grounded SFT | Local RX 6600 (DirectML) | `390 KB` (`0.75 BPW`) |
+| **v8** | `512 × 2 × 4` (`8k` vocab) | `FineWeb-Edu` (70%) + `SimpleWiki` (20%) + `SmolTalk` (10%), **`500M` tok** | `100M` tok CE QAT + `3k` SFT | 2× NVIDIA T4 (FP16 AMP) | `658 KB` (`0.75 BPW`) |
+| **v9 (`0.75 BPW`)** | `512 × 2 × 4` (`8k` vocab) | Same **`500M` tok** FP32 teacher | **`300M` tok** Self-Distillation QAT (`α=0.5`) + `4k` Upgraded SFT (SQuAD v2, GSM8K, `<\|search\|>`, multi-turn, 15% prose replay) | 2× NVIDIA T4 (FP16 AMP) | **`658 KB`** (`0.75 BPW`) |
+| **v9 (`FP32` A/B)** | `512 × 2 × 4` (`8k` vocab) | Same **`500M` tok** FP32 base | Skipped QAT + identical `4k` SFT | 2× NVIDIA T4 (FP16 AMP) | `24.3 MB` (`32.0 BPW`) |
+| **v10** *(in progress)* | `768 × 6 × 4` (`16k` vocab, `~170M` eff.) | `FineWeb-Edu` + `SimpleWiki` + `SmolTalk`, **`1.0B` tok** | **`300M` tok** Self-Distillation QAT + `1.5k` Clean SFT (Dolly + SQuAD sentence QA + entity `<\|search\|>`) | NVIDIA L4 (BF16 AMP) | `~4.5 MB` (`0.75 BPW`) |
+
+---
+
 ## Repository Structure
 
 ```text
@@ -55,18 +68,14 @@ src/
   web_search.py       # Zero-API-key DuckDuckGo Instant + Wikipedia REST search for <|search|>
   tokenizer.py        # Byte-level BPE tokenizer with <|search|> / <|context|> preservation
 scripts/
-  train_kaggle.py     # Multi-stage CUDA/Colab/Kaggle trainer (DDP, BF16/FP16 AMP, Self-Distillation QAT, SFT)
+  train_kaggle.py     # Multi-stage CUDA trainer (DDP, BF16/FP16 AMP, Self-Distillation QAT, SFT)
   benchmark.py        # Frozen LittleBit-Core-Bench v1.0 runner (420 items, 0 training overlap)
+  generate_core_bench.py # Deterministic generator for benchmarks/littlebit_core_bench.json
   chat.py             # Interactive CLI with --web-search, /search, and --show-loops
   eval_gen.py         # Held-out generation checks (concepts, grounded, tools, math)
-  pack_for_kaggle.py  # Packs code + frozen benchmark into littlebit_kaggle_bundle.zip
 benchmarks/
   littlebit_core_bench.json  # Frozen v1.0 benchmark (420 items, verified 0 overlap)
   results/                   # Saved JSON benchmark reports (dummy, v7, v8, v9, v9-fp32)
-colab/
-  train_v10_l4.ipynb         # 1-click Google Colab L4 notebook (BF16 + Google Drive auto-save/resume)
-kaggle/
-  train_littlebit_t4x2.ipynb # Kaggle T4 x2 DDP notebook
 tests/                       # 26 unit tests (DirectML parity, causal mask, retries, 0-overlap, web search)
 PROGRESS.md                  # Full chronological research & engineering log
 ```

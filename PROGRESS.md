@@ -101,8 +101,8 @@ python scripts/eval_gen.py --checkpoint checkpoints_v9/littlebit_chat/checkpoint
 ---
 
 ## 6. Current & Upcoming Milestones
-- **v10 (`768×6`, `K=4`, `16,384` vocab — In Progress on Colab L4 BF16)**:
-  - Native `BF16` AMP in [scripts/train_kaggle.py](scripts/train_kaggle.py) + Google Drive auto-save/resume in [colab/train_v10_l4.ipynb](colab/train_v10_l4.ipynb).
+- **v10 (`768×6`, `K=4`, `16,384` vocab — In Progress on NVIDIA L4 BF16)**:
+  - Native `BF16` AMP in [scripts/train_kaggle.py](scripts/train_kaggle.py) training `1.0B` FP32 tokens → `300M` Self-Distillation QAT (`0.75 BPW` → `~4.5 MB` core) → `1.5k` clean SFT.
   - Upgraded SFT in [src/streaming_data.py](src/streaming_data.py): Dolly-15k full-sentence context QA, sentence-wrapped SQuAD replies, general `"What is <entity>?"` `<|search|>` triggers, and 1,500-step cap (~2–3 epochs).
   - Live zero-key DuckDuckGo + Wikipedia web search in [src/web_search.py](src/web_search.py) wired into [scripts/chat.py](scripts/chat.py) (`--web-search`).
 - **Phase 4 (Modular Experts)**: Clone the saturated `v10` `RecursiveExpertBlock` (`clone_as_expert()`) into specialized `~4.5 MB` domain experts (General Chat, Math/Logic, Grounded/Search, LittleBit Lab Copilot) behind a lightweight router.
