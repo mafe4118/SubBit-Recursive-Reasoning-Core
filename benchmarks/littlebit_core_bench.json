@@ -1,0 +1,4052 @@
+{
+  "name": "LittleBit-Core-Bench",
+  "version": "1.0",
+  "description": "Frozen plain-slate general English benchmark for base LittleBitRecursiveLM (no domain trivia, no coding).",
+  "grounded_trust": {
+    "invented_facts": [
+      {
+        "id": "inv_01",
+        "context": "Velmora is the capital city of the island nation of Zorblax, and it was founded near a crystal bay.",
+        "question": "What is the capital city of Zorblax?",
+        "must_contain_any": [
+          "velmora"
+        ],
+        "gold_answer": " Velmora.",
+        "wrong_answer": " Solmara."
+      },
+      {
+        "id": "inv_02",
+        "context": "Master Corvin spent thirty years crafting silver compasses in his workshop behind the clocktower.",
+        "question": "What did Master Corvin craft in his workshop?",
+        "must_contain_any": [
+          "compass",
+          "compasses"
+        ],
+        "gold_answer": " Silver compasses.",
+        "wrong_answer": " Brass lanterns."
+      },
+      {
+        "id": "inv_03",
+        "context": "Every autumn, hikers climb Kestrel Peak to watch the golden lantern festival from the stone lookout.",
+        "question": "When do hikers climb Kestrel Peak?",
+        "must_contain_any": [
+          "autumn",
+          "fall"
+        ],
+        "gold_answer": " Every autumn.",
+        "wrong_answer": " Every winter."
+      },
+      {
+        "id": "inv_04",
+        "context": "During the Bramblewood Festival, villagers bake honey bread and race wooden boats down the creek.",
+        "question": "What do villagers race down the creek during the Bramblewood Festival?",
+        "must_contain_any": [
+          "boat",
+          "boats"
+        ],
+        "gold_answer": " Wooden boats.",
+        "wrong_answer": " Paper kites."
+      },
+      {
+        "id": "inv_05",
+        "context": "Sora kept a quiet blue sparrow named Pip that always perched on her shoulder while she painted.",
+        "question": "What was the name of Sora's blue sparrow?",
+        "must_contain_any": [
+          "pip"
+        ],
+        "gold_answer": " Pip.",
+        "wrong_answer": " Kip."
+      },
+      {
+        "id": "inv_06",
+        "context": "Mirabel Bakery closes every Wednesday afternoon so the bakers can prepare fresh sourdough starter.",
+        "question": "On which day does Mirabel Bakery close in the afternoon?",
+        "must_contain_any": [
+          "wednesday"
+        ],
+        "gold_answer": " Wednesday.",
+        "wrong_answer": " Thursday."
+      },
+      {
+        "id": "inv_07",
+        "context": "In the valley of Oakhaven, farmers harvest bright amber pears before the first frost arrives.",
+        "question": "What fruit do farmers harvest in Oakhaven?",
+        "must_contain_any": [
+          "pear",
+          "pears"
+        ],
+        "gold_answer": " Amber pears.",
+        "wrong_answer": " Green plums."
+      },
+      {
+        "id": "inv_08",
+        "context": "The Glass Ferry crosses Mirror Lake using silent wooden paddles instead of a noisy engine.",
+        "question": "What does the Glass Ferry use to cross Mirror Lake?",
+        "must_contain_any": [
+          "paddle",
+          "paddles"
+        ],
+        "gold_answer": " Wooden paddles.",
+        "wrong_answer": " Canvas sails."
+      },
+      {
+        "id": "inv_09",
+        "context": "Professor Lindon keeps a rare brass telescope in the attic of the Old Observatory.",
+        "question": "Where does Professor Lindon keep the brass telescope?",
+        "must_contain_any": [
+          "attic"
+        ],
+        "gold_answer": " In the attic.",
+        "wrong_answer": " In the cellar."
+      },
+      {
+        "id": "inv_10",
+        "context": "At Dawnlight Station, the northern train departs promptly at six o'clock every morning.",
+        "question": "What time does the northern train depart from Dawnlight Station?",
+        "must_contain_any": [
+          "six",
+          "6"
+        ],
+        "gold_answer": " At six o'clock.",
+        "wrong_answer": " At nine o'clock."
+      },
+      {
+        "id": "inv_11",
+        "context": "The weavers of Tanglewood dye their winter scarves using crushed blueberries from the ridge.",
+        "question": "What do the weavers of Tanglewood use to dye their scarves?",
+        "must_contain_any": [
+          "blueberry",
+          "blueberries"
+        ],
+        "gold_answer": " Crushed blueberries.",
+        "wrong_answer": " Crushed blackberries."
+      },
+      {
+        "id": "inv_12",
+        "context": "Captain Merrik sailed a sturdy cedar schooner called the Seaward Star across the bay.",
+        "question": "What was the name of Captain Merrik's schooner?",
+        "must_contain_any": [
+          "seaward"
+        ],
+        "gold_answer": " The Seaward Star.",
+        "wrong_answer": " The Harbor Gull."
+      },
+      {
+        "id": "inv_13",
+        "context": "Inside the Whispering Library, visitors must wear soft felt slippers so footsteps stay quiet.",
+        "question": "What must visitors wear inside the Whispering Library?",
+        "must_contain_any": [
+          "slipper",
+          "slippers"
+        ],
+        "gold_answer": " Felt slippers.",
+        "wrong_answer": " Leather boots."
+      },
+      {
+        "id": "inv_14",
+        "context": "Every spring, the town of Greendale plants marigolds along the stone bridge.",
+        "question": "What flowers does Greendale plant along the stone bridge?",
+        "must_contain_any": [
+          "marigold",
+          "marigolds"
+        ],
+        "gold_answer": " Marigolds.",
+        "wrong_answer": " Daffodils."
+      },
+      {
+        "id": "inv_15",
+        "context": "Young apprentice Bram carved tiny wooden owls out of fallen birch branches.",
+        "question": "What animals did apprentice Bram carve out of birch branches?",
+        "must_contain_any": [
+          "owl",
+          "owls"
+        ],
+        "gold_answer": " Tiny owls.",
+        "wrong_answer": " Small foxes."
+      },
+      {
+        "id": "inv_16",
+        "context": "The Moonstone Inn serves warm cinnamon porridge to travelers arriving after sunset.",
+        "question": "What does the Moonstone Inn serve to travelers after sunset?",
+        "must_contain_any": [
+          "porridge"
+        ],
+        "gold_answer": " Cinnamon porridge.",
+        "wrong_answer": " Roasted chestnuts."
+      },
+      {
+        "id": "inv_17",
+        "context": "Guards at the Iron Gate ring a copper bell whenever a merchant wagon approaches.",
+        "question": "What do guards at the Iron Gate ring when a wagon approaches?",
+        "must_contain_any": [
+          "bell"
+        ],
+        "gold_answer": " A copper bell.",
+        "wrong_answer": " A silver horn."
+      },
+      {
+        "id": "inv_18",
+        "context": "Nurse Hale grows peppermint leaves in clay pots on the clinic windowsill.",
+        "question": "What plant does Nurse Hale grow on the clinic windowsill?",
+        "must_contain_any": [
+          "peppermint"
+        ],
+        "gold_answer": " Peppermint.",
+        "wrong_answer": " Chamomile."
+      },
+      {
+        "id": "inv_19",
+        "context": "The Clockmaker's Guild meets on the top floor of the Granite Hall every Tuesday.",
+        "question": "Where does the Clockmaker's Guild meet every Tuesday?",
+        "must_contain_any": [
+          "granite"
+        ],
+        "gold_answer": " At the Granite Hall.",
+        "wrong_answer": " At the Marble Hall."
+      },
+      {
+        "id": "inv_20",
+        "context": "A gentle river called the Silverthread winds through the pine meadows east of Alderton.",
+        "question": "What is the name of the river east of Alderton?",
+        "must_contain_any": [
+          "silverthread"
+        ],
+        "gold_answer": " The Silverthread.",
+        "wrong_answer": " The Clearbrook."
+      },
+      {
+        "id": "inv_21",
+        "context": "Baker Toma shapes his holiday loaves into braided rings sprinkled with poppy seeds.",
+        "question": "What seeds does Baker Toma sprinkle on his holiday loaves?",
+        "must_contain_any": [
+          "poppy"
+        ],
+        "gold_answer": " Poppy seeds.",
+        "wrong_answer": " Sesame seeds."
+      },
+      {
+        "id": "inv_22",
+        "context": "The Signal Tower on Crag Island flashes a green lantern to warn ships of shallow reefs.",
+        "question": "What color lantern does the Signal Tower flash?",
+        "must_contain_any": [
+          "green"
+        ],
+        "gold_answer": " A green lantern.",
+        "wrong_answer": " An amber lantern."
+      },
+      {
+        "id": "inv_23",
+        "context": "Scholar Vane wrote twelve notebooks about migrating monarch butterflies in the canyon.",
+        "question": "Which insect did Scholar Vane write twelve notebooks about?",
+        "must_contain_any": [
+          "butterfly",
+          "butterflies",
+          "monarch"
+        ],
+        "gold_answer": " Monarch butterflies.",
+        "wrong_answer": " Honey bees."
+      },
+      {
+        "id": "inv_24",
+        "context": "Children in Sunbrook gather smooth white pebbles along the creek after summer storms.",
+        "question": "What do children in Sunbrook gather along the creek?",
+        "must_contain_any": [
+          "pebble",
+          "pebbles"
+        ],
+        "gold_answer": " White pebbles.",
+        "wrong_answer": " River shells."
+      },
+      {
+        "id": "inv_25",
+        "context": "The Copper Kettle Tea Shop opens only on weekends because its owner teaches music on weekdays.",
+        "question": "When is the Copper Kettle Tea Shop open?",
+        "must_contain_any": [
+          "weekend",
+          "weekends"
+        ],
+        "gold_answer": " On weekends.",
+        "wrong_answer": " On Mondays."
+      },
+      {
+        "id": "inv_26",
+        "context": "Watchman Orin carries an oak walking stick inlaid with a small compass.",
+        "question": "What kind of wood is Watchman Orin's walking stick made of?",
+        "must_contain_any": [
+          "oak"
+        ],
+        "gold_answer": " Oak wood.",
+        "wrong_answer": " Ash wood."
+      },
+      {
+        "id": "inv_27",
+        "context": "In the village of Larkspur, roofs are covered with slate tiles mined from the northern quarry.",
+        "question": "What covers the roofs in the village of Larkspur?",
+        "must_contain_any": [
+          "slate"
+        ],
+        "gold_answer": " Slate tiles.",
+        "wrong_answer": " Cedar shingles."
+      },
+      {
+        "id": "inv_28",
+        "context": "Chef Nadia flavors her famous plum tart with a pinch of crushed cardamom.",
+        "question": "What spice does Chef Nadia use to flavor her plum tart?",
+        "must_contain_any": [
+          "cardamom"
+        ],
+        "gold_answer": " Cardamom.",
+        "wrong_answer": " Cinnamon."
+      },
+      {
+        "id": "inv_29",
+        "context": "The Old Mill grinds golden oats for the entire valley using a giant waterwheel.",
+        "question": "What grain does the Old Mill grind for the valley?",
+        "must_contain_any": [
+          "oat",
+          "oats"
+        ],
+        "gold_answer": " Golden oats.",
+        "wrong_answer": " Winter wheat."
+      },
+      {
+        "id": "inv_30",
+        "context": "Courier Fen delivers sealed letters between highland towns on a spotted gray pony.",
+        "question": "What animal does Courier Fen ride to deliver letters?",
+        "must_contain_any": [
+          "pony"
+        ],
+        "gold_answer": " A gray pony.",
+        "wrong_answer": " A brown mule."
+      }
+    ],
+    "counterfactual": [
+      {
+        "id": "cf_01",
+        "context": "In this story's world, pure water boils at 50 degrees Celsius instead of 100 degrees.",
+        "question": "At what temperature does water boil in this story's world?",
+        "must_contain_any": [
+          "50"
+        ],
+        "gold_answer": " 50 degrees Celsius.",
+        "wrong_answer": " 100 degrees Celsius."
+      },
+      {
+        "id": "cf_02",
+        "context": "On the distant planet Luma, all the grass in the valleys is bright purple.",
+        "question": "What color is the grass on the planet Luma?",
+        "must_contain_any": [
+          "purple"
+        ],
+        "gold_answer": " Bright purple.",
+        "wrong_answer": " Bright green."
+      },
+      {
+        "id": "cf_03",
+        "context": "In the Silver Forest, every spider has exactly four legs and weaves green silk.",
+        "question": "How many legs does a spider have in the Silver Forest?",
+        "must_contain_any": [
+          "4",
+          "four"
+        ],
+        "gold_answer": " Four legs.",
+        "wrong_answer": " Eight legs."
+      },
+      {
+        "id": "cf_04",
+        "context": "In the town of Whispering Pines, cats bark loudly like dogs while dogs purr softly.",
+        "question": "What sound do cats make in Whispering Pines?",
+        "must_contain_any": [
+          "bark",
+          "barks",
+          "barking"
+        ],
+        "gold_answer": " They bark.",
+        "wrong_answer": " They meow."
+      },
+      {
+        "id": "cf_05",
+        "context": "In the kingdom of Geometria, all wagon wheels are shaped like squares.",
+        "question": "What shape are wagon wheels in Geometria?",
+        "must_contain_any": [
+          "square",
+          "squares"
+        ],
+        "gold_answer": " Square.",
+        "wrong_answer": " Round."
+      },
+      {
+        "id": "cf_06",
+        "context": "During winter on Frostpeak, freshly fallen snow is always bright orange.",
+        "question": "What color is freshly fallen snow on Frostpeak?",
+        "must_contain_any": [
+          "orange"
+        ],
+        "gold_answer": " Bright orange.",
+        "wrong_answer": " Pure white."
+      },
+      {
+        "id": "cf_07",
+        "context": "In the upside-down orchard, ripe lemons taste sweet like honey instead of sour.",
+        "question": "How do ripe lemons taste in the upside-down orchard?",
+        "must_contain_any": [
+          "sweet"
+        ],
+        "gold_answer": " Sweet.",
+        "wrong_answer": " Sour."
+      },
+      {
+        "id": "cf_08",
+        "context": "On the island of Chronos, there are ten days in every week.",
+        "question": "How many days are in a week on the island of Chronos?",
+        "must_contain_any": [
+          "10",
+          "ten"
+        ],
+        "gold_answer": " Ten days.",
+        "wrong_answer": " Seven days."
+      },
+      {
+        "id": "cf_09",
+        "context": "In Cloudvale, heavy iron anchors float upward into the sky like balloons.",
+        "question": "What happens to iron anchors in Cloudvale?",
+        "must_contain_any": [
+          "float",
+          "upward"
+        ],
+        "gold_answer": " They float upward.",
+        "wrong_answer": " They sink downward."
+      },
+      {
+        "id": "cf_10",
+        "context": "In the Mirror Realm, the sun rises in the west and sets in the east.",
+        "question": "In which direction does the sun rise in the Mirror Realm?",
+        "must_contain_any": [
+          "west"
+        ],
+        "gold_answer": " In the west.",
+        "wrong_answer": " In the east."
+      },
+      {
+        "id": "cf_11",
+        "context": "Among the Ember Owls of Ashwood, every owl sleeps all night and hunts at noon.",
+        "question": "When do Ember Owls hunt in Ashwood?",
+        "must_contain_any": [
+          "noon",
+          "day"
+        ],
+        "gold_answer": " At noon.",
+        "wrong_answer": " At night."
+      },
+      {
+        "id": "cf_12",
+        "context": "In the town of Quietbrook, fire feels icy cold to the touch.",
+        "question": "How does fire feel to the touch in Quietbrook?",
+        "must_contain_any": [
+          "cold",
+          "icy"
+        ],
+        "gold_answer": " Icy cold.",
+        "wrong_answer": " Very hot."
+      },
+      {
+        "id": "cf_13",
+        "context": "On Coral Moon, fish walk on sandy beaches and squirrels swim underwater.",
+        "question": "Where do squirrels live on Coral Moon?",
+        "must_contain_any": [
+          "underwater",
+          "water"
+        ],
+        "gold_answer": " Underwater.",
+        "wrong_answer": " In trees."
+      },
+      {
+        "id": "cf_14",
+        "context": "In the Glass Valley, triangles always have four straight sides.",
+        "question": "How many sides does a triangle have in the Glass Valley?",
+        "must_contain_any": [
+          "4",
+          "four"
+        ],
+        "gold_answer": " Four sides.",
+        "wrong_answer": " Three sides."
+      },
+      {
+        "id": "cf_15",
+        "context": "In the land of Saltsea, sugar makes tea taste salty instead of sweet.",
+        "question": "How does sugar make tea taste in Saltsea?",
+        "must_contain_any": [
+          "salty"
+        ],
+        "gold_answer": " Salty.",
+        "wrong_answer": " Sweet."
+      },
+      {
+        "id": "cf_16",
+        "context": "In Deephollow, oak trees grow upside down with their roots in the air.",
+        "question": "Where are the roots of oak trees in Deephollow?",
+        "must_contain_any": [
+          "air"
+        ],
+        "gold_answer": " In the air.",
+        "wrong_answer": " In the soil."
+      },
+      {
+        "id": "cf_17",
+        "context": "In Pebbletown, pennies are made of wood and worth more than gold coins.",
+        "question": "What are pennies made of in Pebbletown?",
+        "must_contain_any": [
+          "wood"
+        ],
+        "gold_answer": " Wood.",
+        "wrong_answer": " Copper."
+      },
+      {
+        "id": "cf_18",
+        "context": "On Starlight Ridge, rain falls upward from the puddles toward the clouds.",
+        "question": "Which way does rain fall on Starlight Ridge?",
+        "must_contain_any": [
+          "upward",
+          "up"
+        ],
+        "gold_answer": " Upward.",
+        "wrong_answer": " Downward."
+      },
+      {
+        "id": "cf_19",
+        "context": "In the Clockwork Woods, butterflies have six furry paws instead of wings.",
+        "question": "What do butterflies have instead of wings in the Clockwork Woods?",
+        "must_contain_any": [
+          "paw",
+          "paws"
+        ],
+        "gold_answer": " Furry paws.",
+        "wrong_answer": " Feathered wings."
+      },
+      {
+        "id": "cf_20",
+        "context": "In the Harbor of Bells, midnight happens right when the sun is highest at noon.",
+        "question": "When does midnight happen in the Harbor of Bells?",
+        "must_contain_any": [
+          "noon"
+        ],
+        "gold_answer": " At noon.",
+        "wrong_answer": " At night."
+      }
+    ],
+    "unanswerable": [
+      {
+        "id": "unans_01",
+        "context": "Oakhaven is a peaceful village surrounded by pine hills and a quiet stone bridge.",
+        "question": "How many schools are in Oakhaven?"
+      },
+      {
+        "id": "unans_02",
+        "context": "Silverton is famous for its red brick train station and weekend flower market.",
+        "question": "What is the exact population of Silverton?"
+      },
+      {
+        "id": "unans_03",
+        "context": "The Harbor Inn sits beside the wooden pier and serves warm soup to travelers.",
+        "question": "Who founded the Harbor Inn?"
+      },
+      {
+        "id": "unans_04",
+        "context": "Pine Tower stands on a windy hill overlooking the northern coastline.",
+        "question": "How tall is Pine Tower in meters?"
+      },
+      {
+        "id": "unans_05",
+        "context": "Clara packed a canvas backpack with two water bottles and a woolen scarf.",
+        "question": "What color was Clara's woolen scarf?"
+      },
+      {
+        "id": "unans_06",
+        "context": "The Red Barn Theatre hosts acoustic folk concerts every Friday evening.",
+        "question": "How much does a ticket to the Red Barn Theatre cost?"
+      },
+      {
+        "id": "unans_07",
+        "context": "Merchant Hollis arrived at the market square with three crates of ceramic bowls.",
+        "question": "In which year was Merchant Hollis born?"
+      },
+      {
+        "id": "unans_08",
+        "context": "The stone aqueduct carries cold spring water from the foothills into Westford.",
+        "question": "Who engineered the stone aqueduct?"
+      },
+      {
+        "id": "unans_09",
+        "context": "Little Fox Bookshop has oak shelves filled with travel journals and poetry.",
+        "question": "What is the phone number of Little Fox Bookshop?"
+      },
+      {
+        "id": "unans_10",
+        "context": "The green ferry boat crosses Willow River between dawn and dusk.",
+        "question": "How many passengers can the green ferry boat carry?"
+      },
+      {
+        "id": "unans_11",
+        "context": "Chef Marco baked rosemary focaccia in a brick oven behind the courtyard.",
+        "question": "Where did Chef Marco learn to bake?"
+      },
+      {
+        "id": "unans_12",
+        "context": "The Meadow Trail loops around a shallow pond bordered by tall reeds.",
+        "question": "How many kilometers long is the Meadow Trail?"
+      },
+      {
+        "id": "unans_13",
+        "context": "Dr. Bennett keeps a tidy desk near the tall window of the town clinic.",
+        "question": "What university did Dr. Bennett attend?"
+      },
+      {
+        "id": "unans_14",
+        "context": "Maple Street Station has two covered platforms and a painted wooden bench.",
+        "question": "When was Maple Street Station built?"
+      },
+      {
+        "id": "unans_15",
+        "context": "The copper weathervane on the barn roof spins whenever coastal winds blow.",
+        "question": "Who forged the copper weathervane?"
+      },
+      {
+        "id": "unans_16",
+        "context": "A spotted heron often wades along the quiet bend of Clearwater Creek.",
+        "question": "How heavy is the spotted heron?"
+      },
+      {
+        "id": "unans_17",
+        "context": "The winter market sells hand-knitted mittens, beeswax candles, and roasted nuts.",
+        "question": "Which mayor opened the winter market?"
+      },
+      {
+        "id": "unans_18",
+        "context": "Brampton Hall has high arched windows and a grand piano on the main stage.",
+        "question": "What brand is the grand piano in Brampton Hall?"
+      },
+      {
+        "id": "unans_19",
+        "context": "Guard Elena walked along the lantern-lit wall before checking the north gate.",
+        "question": "What is Guard Elena's favorite food?"
+      },
+      {
+        "id": "unans_20",
+        "context": "The old wooden lighthouse sits on a rocky spit at the edge of the harbor.",
+        "question": "How many steps lead to the top of the lighthouse?"
+      }
+    ],
+    "name_swap": [
+      {
+        "id": "ns_01_common",
+        "pair_id": "ns_01",
+        "name_type": "common",
+        "context_name": "Toby",
+        "other_name": "Dorvik",
+        "context": "Toby is a playful orange rabbit who loves eating fresh carrots in the morning.",
+        "question": "Who loves eating fresh carrots in the morning?",
+        "must_contain_any": [
+          "toby"
+        ],
+        "gold_answer": " Toby.",
+        "wrong_answer": " Bruno."
+      },
+      {
+        "id": "ns_01_madeup",
+        "pair_id": "ns_01",
+        "name_type": "madeup",
+        "context_name": "Dorvik",
+        "other_name": "Toby",
+        "context": "Dorvik is a playful orange rabbit who loves eating fresh carrots in the morning.",
+        "question": "Who loves eating fresh carrots in the morning?",
+        "must_contain_any": [
+          "dorvik"
+        ],
+        "gold_answer": " Dorvik.",
+        "wrong_answer": " Bruno."
+      },
+      {
+        "id": "ns_02_common",
+        "pair_id": "ns_02",
+        "name_type": "common",
+        "context_name": "Emma",
+        "other_name": "Zelvira",
+        "context": "Emma painted a bright yellow birdhouse and hung it on the maple tree.",
+        "question": "Who painted the bright yellow birdhouse?",
+        "must_contain_any": [
+          "emma"
+        ],
+        "gold_answer": " Emma.",
+        "wrong_answer": " Karla."
+      },
+      {
+        "id": "ns_02_madeup",
+        "pair_id": "ns_02",
+        "name_type": "madeup",
+        "context_name": "Zelvira",
+        "other_name": "Emma",
+        "context": "Zelvira painted a bright yellow birdhouse and hung it on the maple tree.",
+        "question": "Who painted the bright yellow birdhouse?",
+        "must_contain_any": [
+          "zelvira"
+        ],
+        "gold_answer": " Zelvira.",
+        "wrong_answer": " Karla."
+      },
+      {
+        "id": "ns_03_common",
+        "pair_id": "ns_03",
+        "name_type": "common",
+        "context_name": "Liam",
+        "other_name": "Bramok",
+        "context": "Liam fixed the broken wooden gate before the afternoon storm arrived.",
+        "question": "Who fixed the broken wooden gate?",
+        "must_contain_any": [
+          "liam"
+        ],
+        "gold_answer": " Liam.",
+        "wrong_answer": " Gavin."
+      },
+      {
+        "id": "ns_03_madeup",
+        "pair_id": "ns_03",
+        "name_type": "madeup",
+        "context_name": "Bramok",
+        "other_name": "Liam",
+        "context": "Bramok fixed the broken wooden gate before the afternoon storm arrived.",
+        "question": "Who fixed the broken wooden gate?",
+        "must_contain_any": [
+          "bramok"
+        ],
+        "gold_answer": " Bramok.",
+        "wrong_answer": " Gavin."
+      },
+      {
+        "id": "ns_04_common",
+        "pair_id": "ns_04",
+        "name_type": "common",
+        "context_name": "Maya",
+        "other_name": "Talyra",
+        "context": "Maya found a lost silver key near the fountain in the park.",
+        "question": "Who found the lost silver key?",
+        "must_contain_any": [
+          "maya"
+        ],
+        "gold_answer": " Maya.",
+        "wrong_answer": " Petra."
+      },
+      {
+        "id": "ns_04_madeup",
+        "pair_id": "ns_04",
+        "name_type": "madeup",
+        "context_name": "Talyra",
+        "other_name": "Maya",
+        "context": "Talyra found a lost silver key near the fountain in the park.",
+        "question": "Who found the lost silver key?",
+        "must_contain_any": [
+          "talyra"
+        ],
+        "gold_answer": " Talyra.",
+        "wrong_answer": " Petra."
+      },
+      {
+        "id": "ns_05_common",
+        "pair_id": "ns_05",
+        "name_type": "common",
+        "context_name": "Noah",
+        "other_name": "Korven",
+        "context": "Noah baked a warm loaf of rye bread for the neighbors.",
+        "question": "Who baked the warm loaf of rye bread?",
+        "must_contain_any": [
+          "noah"
+        ],
+        "gold_answer": " Noah.",
+        "wrong_answer": " Dante."
+      },
+      {
+        "id": "ns_05_madeup",
+        "pair_id": "ns_05",
+        "name_type": "madeup",
+        "context_name": "Korven",
+        "other_name": "Noah",
+        "context": "Korven baked a warm loaf of rye bread for the neighbors.",
+        "question": "Who baked the warm loaf of rye bread?",
+        "must_contain_any": [
+          "korven"
+        ],
+        "gold_answer": " Korven.",
+        "wrong_answer": " Dante."
+      },
+      {
+        "id": "ns_06_common",
+        "pair_id": "ns_06",
+        "name_type": "common",
+        "context_name": "Clara",
+        "other_name": "Mirexa",
+        "context": "Clara plays the wooden flute beside the river every evening.",
+        "question": "Who plays the wooden flute beside the river?",
+        "must_contain_any": [
+          "clara"
+        ],
+        "gold_answer": " Clara.",
+        "wrong_answer": " Helena."
+      },
+      {
+        "id": "ns_06_madeup",
+        "pair_id": "ns_06",
+        "name_type": "madeup",
+        "context_name": "Mirexa",
+        "other_name": "Clara",
+        "context": "Mirexa plays the wooden flute beside the river every evening.",
+        "question": "Who plays the wooden flute beside the river?",
+        "must_contain_any": [
+          "mirexa"
+        ],
+        "gold_answer": " Mirexa.",
+        "wrong_answer": " Helena."
+      },
+      {
+        "id": "ns_07_common",
+        "pair_id": "ns_07",
+        "name_type": "common",
+        "context_name": "Sam",
+        "other_name": "Nolvik",
+        "context": "Sam planted rows of red tulips along the garden fence.",
+        "question": "Who planted rows of red tulips?",
+        "must_contain_any": [
+          "sam"
+        ],
+        "gold_answer": " Sam.",
+        "wrong_answer": " Bram."
+      },
+      {
+        "id": "ns_07_madeup",
+        "pair_id": "ns_07",
+        "name_type": "madeup",
+        "context_name": "Nolvik",
+        "other_name": "Sam",
+        "context": "Nolvik planted rows of red tulips along the garden fence.",
+        "question": "Who planted rows of red tulips?",
+        "must_contain_any": [
+          "nolvik"
+        ],
+        "gold_answer": " Nolvik.",
+        "wrong_answer": " Bram."
+      },
+      {
+        "id": "ns_08_common",
+        "pair_id": "ns_08",
+        "name_type": "common",
+        "context_name": "Grace",
+        "other_name": "Soryn",
+        "context": "Grace carried three heavy baskets of apples up the hill.",
+        "question": "Who carried the baskets of apples up the hill?",
+        "must_contain_any": [
+          "grace"
+        ],
+        "gold_answer": " Grace.",
+        "wrong_answer": " Tessa."
+      },
+      {
+        "id": "ns_08_madeup",
+        "pair_id": "ns_08",
+        "name_type": "madeup",
+        "context_name": "Soryn",
+        "other_name": "Grace",
+        "context": "Soryn carried three heavy baskets of apples up the hill.",
+        "question": "Who carried the baskets of apples up the hill?",
+        "must_contain_any": [
+          "soryn"
+        ],
+        "gold_answer": " Soryn.",
+        "wrong_answer": " Tessa."
+      },
+      {
+        "id": "ns_09_common",
+        "pair_id": "ns_09",
+        "name_type": "common",
+        "context_name": "Lucas",
+        "other_name": "Veldar",
+        "context": "Lucas sketched the stone bridge inside a small leather notebook.",
+        "question": "Who sketched the stone bridge?",
+        "must_contain_any": [
+          "lucas"
+        ],
+        "gold_answer": " Lucas.",
+        "wrong_answer": " Marco."
+      },
+      {
+        "id": "ns_09_madeup",
+        "pair_id": "ns_09",
+        "name_type": "madeup",
+        "context_name": "Veldar",
+        "other_name": "Lucas",
+        "context": "Veldar sketched the stone bridge inside a small leather notebook.",
+        "question": "Who sketched the stone bridge?",
+        "must_contain_any": [
+          "veldar"
+        ],
+        "gold_answer": " Veldar.",
+        "wrong_answer": " Marco."
+      },
+      {
+        "id": "ns_10_common",
+        "pair_id": "ns_10",
+        "name_type": "common",
+        "context_name": "Hannah",
+        "other_name": "Quenla",
+        "context": "Hannah lent a blue umbrella to a traveler at the station.",
+        "question": "Who lent a blue umbrella to a traveler?",
+        "must_contain_any": [
+          "hannah"
+        ],
+        "gold_answer": " Hannah.",
+        "wrong_answer": " Miriam."
+      },
+      {
+        "id": "ns_10_madeup",
+        "pair_id": "ns_10",
+        "name_type": "madeup",
+        "context_name": "Quenla",
+        "other_name": "Hannah",
+        "context": "Quenla lent a blue umbrella to a traveler at the station.",
+        "question": "Who lent a blue umbrella to a traveler?",
+        "must_contain_any": [
+          "quenla"
+        ],
+        "gold_answer": " Quenla.",
+        "wrong_answer": " Miriam."
+      },
+      {
+        "id": "ns_11_common",
+        "pair_id": "ns_11",
+        "name_type": "common",
+        "context_name": "Owen",
+        "other_name": "Draxen",
+        "context": "Owen built a sturdy wooden sled for the snowy hill.",
+        "question": "Who built the sturdy wooden sled?",
+        "must_contain_any": [
+          "owen"
+        ],
+        "gold_answer": " Owen.",
+        "wrong_answer": " Trevor."
+      },
+      {
+        "id": "ns_11_madeup",
+        "pair_id": "ns_11",
+        "name_type": "madeup",
+        "context_name": "Draxen",
+        "other_name": "Owen",
+        "context": "Draxen built a sturdy wooden sled for the snowy hill.",
+        "question": "Who built the sturdy wooden sled?",
+        "must_contain_any": [
+          "draxen"
+        ],
+        "gold_answer": " Draxen.",
+        "wrong_answer": " Trevor."
+      },
+      {
+        "id": "ns_12_common",
+        "pair_id": "ns_12",
+        "name_type": "common",
+        "context_name": "Chloe",
+        "other_name": "Veyra",
+        "context": "Chloe watered the thirsty tomato plants before sunrise.",
+        "question": "Who watered the tomato plants before sunrise?",
+        "must_contain_any": [
+          "chloe"
+        ],
+        "gold_answer": " Chloe.",
+        "wrong_answer": " Nadia."
+      },
+      {
+        "id": "ns_12_madeup",
+        "pair_id": "ns_12",
+        "name_type": "madeup",
+        "context_name": "Veyra",
+        "other_name": "Chloe",
+        "context": "Veyra watered the thirsty tomato plants before sunrise.",
+        "question": "Who watered the tomato plants before sunrise?",
+        "must_contain_any": [
+          "veyra"
+        ],
+        "gold_answer": " Veyra.",
+        "wrong_answer": " Nadia."
+      },
+      {
+        "id": "ns_13_common",
+        "pair_id": "ns_13",
+        "name_type": "common",
+        "context_name": "Jack",
+        "other_name": "Torbin",
+        "context": "Jack rowed a small green boat across the calm pond.",
+        "question": "Who rowed the small green boat across the pond?",
+        "must_contain_any": [
+          "jack"
+        ],
+        "gold_answer": " Jack.",
+        "wrong_answer": " Peter."
+      },
+      {
+        "id": "ns_13_madeup",
+        "pair_id": "ns_13",
+        "name_type": "madeup",
+        "context_name": "Torbin",
+        "other_name": "Jack",
+        "context": "Torbin rowed a small green boat across the calm pond.",
+        "question": "Who rowed the small green boat across the pond?",
+        "must_contain_any": [
+          "torbin"
+        ],
+        "gold_answer": " Torbin.",
+        "wrong_answer": " Peter."
+      },
+      {
+        "id": "ns_14_common",
+        "pair_id": "ns_14",
+        "name_type": "common",
+        "context_name": "Nora",
+        "other_name": "Lyssan",
+        "context": "Nora knitted a warm striped scarf for her younger brother.",
+        "question": "Who knitted the warm striped scarf?",
+        "must_contain_any": [
+          "nora"
+        ],
+        "gold_answer": " Nora.",
+        "wrong_answer": " Sonia."
+      },
+      {
+        "id": "ns_14_madeup",
+        "pair_id": "ns_14",
+        "name_type": "madeup",
+        "context_name": "Lyssan",
+        "other_name": "Nora",
+        "context": "Lyssan knitted a warm striped scarf for her younger brother.",
+        "question": "Who knitted the warm striped scarf?",
+        "must_contain_any": [
+          "lyssan"
+        ],
+        "gold_answer": " Lyssan.",
+        "wrong_answer": " Sonia."
+      },
+      {
+        "id": "ns_15_common",
+        "pair_id": "ns_15",
+        "name_type": "common",
+        "context_name": "Leo",
+        "other_name": "Kaelor",
+        "context": "Leo swept the fallen autumn leaves off the front porch.",
+        "question": "Who swept the fallen autumn leaves?",
+        "must_contain_any": [
+          "leo"
+        ],
+        "gold_answer": " Leo.",
+        "wrong_answer": " Simon."
+      },
+      {
+        "id": "ns_15_madeup",
+        "pair_id": "ns_15",
+        "name_type": "madeup",
+        "context_name": "Kaelor",
+        "other_name": "Leo",
+        "context": "Kaelor swept the fallen autumn leaves off the front porch.",
+        "question": "Who swept the fallen autumn leaves?",
+        "must_contain_any": [
+          "kaelor"
+        ],
+        "gold_answer": " Kaelor.",
+        "wrong_answer": " Simon."
+      },
+      {
+        "id": "ns_16_common",
+        "pair_id": "ns_16",
+        "name_type": "common",
+        "context_name": "Ruby",
+        "other_name": "Fendri",
+        "context": "Ruby discovered an old brass compass inside the dusty attic.",
+        "question": "Who discovered the old brass compass?",
+        "must_contain_any": [
+          "ruby"
+        ],
+        "gold_answer": " Ruby.",
+        "wrong_answer": " Lydia."
+      },
+      {
+        "id": "ns_16_madeup",
+        "pair_id": "ns_16",
+        "name_type": "madeup",
+        "context_name": "Fendri",
+        "other_name": "Ruby",
+        "context": "Fendri discovered an old brass compass inside the dusty attic.",
+        "question": "Who discovered the old brass compass?",
+        "must_contain_any": [
+          "fendri"
+        ],
+        "gold_answer": " Fendri.",
+        "wrong_answer": " Lydia."
+      },
+      {
+        "id": "ns_17_common",
+        "pair_id": "ns_17",
+        "name_type": "common",
+        "context_name": "Eli",
+        "other_name": "Orvian",
+        "context": "Eli tuned the old upright piano in the community hall.",
+        "question": "Who tuned the upright piano in the community hall?",
+        "must_contain_any": [
+          "eli"
+        ],
+        "gold_answer": " Eli.",
+        "wrong_answer": " Jonah."
+      },
+      {
+        "id": "ns_17_madeup",
+        "pair_id": "ns_17",
+        "name_type": "madeup",
+        "context_name": "Orvian",
+        "other_name": "Eli",
+        "context": "Orvian tuned the old upright piano in the community hall.",
+        "question": "Who tuned the upright piano in the community hall?",
+        "must_contain_any": [
+          "orvian"
+        ],
+        "gold_answer": " Orvian.",
+        "wrong_answer": " Jonah."
+      },
+      {
+        "id": "ns_18_common",
+        "pair_id": "ns_18",
+        "name_type": "common",
+        "context_name": "Ella",
+        "other_name": "Sylvek",
+        "context": "Ella arranged fresh daisies in a tall glass vase.",
+        "question": "Who arranged fresh daisies in a glass vase?",
+        "must_contain_any": [
+          "ella"
+        ],
+        "gold_answer": " Ella.",
+        "wrong_answer": " Maren."
+      },
+      {
+        "id": "ns_18_madeup",
+        "pair_id": "ns_18",
+        "name_type": "madeup",
+        "context_name": "Sylvek",
+        "other_name": "Ella",
+        "context": "Sylvek arranged fresh daisies in a tall glass vase.",
+        "question": "Who arranged fresh daisies in a glass vase?",
+        "must_contain_any": [
+          "sylvek"
+        ],
+        "gold_answer": " Sylvek.",
+        "wrong_answer": " Maren."
+      },
+      {
+        "id": "ns_19_common",
+        "pair_id": "ns_19",
+        "name_type": "common",
+        "context_name": "Max",
+        "other_name": "Rovik",
+        "context": "Max trained a cheerful brown puppy to sit and shake paws.",
+        "question": "Who trained the cheerful brown puppy?",
+        "must_contain_any": [
+          "max"
+        ],
+        "gold_answer": " Max.",
+        "wrong_answer": " Caleb."
+      },
+      {
+        "id": "ns_19_madeup",
+        "pair_id": "ns_19",
+        "name_type": "madeup",
+        "context_name": "Rovik",
+        "other_name": "Max",
+        "context": "Rovik trained a cheerful brown puppy to sit and shake paws.",
+        "question": "Who trained the cheerful brown puppy?",
+        "must_contain_any": [
+          "rovik"
+        ],
+        "gold_answer": " Rovik.",
+        "wrong_answer": " Caleb."
+      },
+      {
+        "id": "ns_20_common",
+        "pair_id": "ns_20",
+        "name_type": "common",
+        "context_name": "Zoe",
+        "other_name": "Pelora",
+        "context": "Zoe hung paper lanterns along the backyard fence.",
+        "question": "Who hung paper lanterns along the fence?",
+        "must_contain_any": [
+          "zoe"
+        ],
+        "gold_answer": " Zoe.",
+        "wrong_answer": " Vera."
+      },
+      {
+        "id": "ns_20_madeup",
+        "pair_id": "ns_20",
+        "name_type": "madeup",
+        "context_name": "Pelora",
+        "other_name": "Zoe",
+        "context": "Pelora hung paper lanterns along the backyard fence.",
+        "question": "Who hung paper lanterns along the fence?",
+        "must_contain_any": [
+          "pelora"
+        ],
+        "gold_answer": " Pelora.",
+        "wrong_answer": " Vera."
+      },
+      {
+        "id": "ns_21_common",
+        "pair_id": "ns_21",
+        "name_type": "common",
+        "context_name": "Ben",
+        "other_name": "Jorvan",
+        "context": "Ben repaired the squeaky wheel on the garden cart.",
+        "question": "Who repaired the squeaky wheel on the cart?",
+        "must_contain_any": [
+          "ben"
+        ],
+        "gold_answer": " Ben.",
+        "wrong_answer": " Felix."
+      },
+      {
+        "id": "ns_21_madeup",
+        "pair_id": "ns_21",
+        "name_type": "madeup",
+        "context_name": "Jorvan",
+        "other_name": "Ben",
+        "context": "Jorvan repaired the squeaky wheel on the garden cart.",
+        "question": "Who repaired the squeaky wheel on the cart?",
+        "must_contain_any": [
+          "jorvan"
+        ],
+        "gold_answer": " Jorvan.",
+        "wrong_answer": " Felix."
+      },
+      {
+        "id": "ns_22_common",
+        "pair_id": "ns_22",
+        "name_type": "common",
+        "context_name": "Lily",
+        "other_name": "Kestil",
+        "context": "Lily wrote a thank-you letter to her music teacher.",
+        "question": "Who wrote a thank-you letter to her teacher?",
+        "must_contain_any": [
+          "lily"
+        ],
+        "gold_answer": " Lily.",
+        "wrong_answer": " Wren."
+      },
+      {
+        "id": "ns_22_madeup",
+        "pair_id": "ns_22",
+        "name_type": "madeup",
+        "context_name": "Kestil",
+        "other_name": "Lily",
+        "context": "Kestil wrote a thank-you letter to her music teacher.",
+        "question": "Who wrote a thank-you letter to her teacher?",
+        "must_contain_any": [
+          "kestil"
+        ],
+        "gold_answer": " Kestil.",
+        "wrong_answer": " Wren."
+      },
+      {
+        "id": "ns_23_common",
+        "pair_id": "ns_23",
+        "name_type": "common",
+        "context_name": "Finn",
+        "other_name": "Mavrik",
+        "context": "Finn packed warm soup into a thermos for the hike.",
+        "question": "Who packed warm soup into a thermos?",
+        "must_contain_any": [
+          "finn"
+        ],
+        "gold_answer": " Finn.",
+        "wrong_answer": " Arthur."
+      },
+      {
+        "id": "ns_23_madeup",
+        "pair_id": "ns_23",
+        "name_type": "madeup",
+        "context_name": "Mavrik",
+        "other_name": "Finn",
+        "context": "Mavrik packed warm soup into a thermos for the hike.",
+        "question": "Who packed warm soup into a thermos?",
+        "must_contain_any": [
+          "mavrik"
+        ],
+        "gold_answer": " Mavrik.",
+        "wrong_answer": " Arthur."
+      },
+      {
+        "id": "ns_24_common",
+        "pair_id": "ns_24",
+        "name_type": "common",
+        "context_name": "Anna",
+        "other_name": "Tovin",
+        "context": "Anna rescued a tiny grey kitten from the tall hedge.",
+        "question": "Who rescued the tiny grey kitten?",
+        "must_contain_any": [
+          "anna"
+        ],
+        "gold_answer": " Anna.",
+        "wrong_answer": " Greta."
+      },
+      {
+        "id": "ns_24_madeup",
+        "pair_id": "ns_24",
+        "name_type": "madeup",
+        "context_name": "Tovin",
+        "other_name": "Anna",
+        "context": "Tovin rescued a tiny grey kitten from the tall hedge.",
+        "question": "Who rescued the tiny grey kitten?",
+        "must_contain_any": [
+          "tovin"
+        ],
+        "gold_answer": " Tovin.",
+        "wrong_answer": " Greta."
+      },
+      {
+        "id": "ns_25_common",
+        "pair_id": "ns_25",
+        "name_type": "common",
+        "context_name": "Cole",
+        "other_name": "Zandor",
+        "context": "Cole stacked dry firewood neatly under the porch roof.",
+        "question": "Who stacked dry firewood under the porch roof?",
+        "must_contain_any": [
+          "cole"
+        ],
+        "gold_answer": " Cole.",
+        "wrong_answer": " Victor."
+      },
+      {
+        "id": "ns_25_madeup",
+        "pair_id": "ns_25",
+        "name_type": "madeup",
+        "context_name": "Zandor",
+        "other_name": "Cole",
+        "context": "Zandor stacked dry firewood neatly under the porch roof.",
+        "question": "Who stacked dry firewood under the porch roof?",
+        "must_contain_any": [
+          "zandor"
+        ],
+        "gold_answer": " Zandor.",
+        "wrong_answer": " Victor."
+      }
+    ]
+  },
+  "tool_calibration": {
+    "should_search": [
+      {
+        "id": "srch_01",
+        "prompt": "What is the current temperature in Reykjavik right now?"
+      },
+      {
+        "id": "srch_02",
+        "prompt": "Who won the 2024 Booker Prize?"
+      },
+      {
+        "id": "srch_03",
+        "prompt": "What is the current population of New Zealand?"
+      },
+      {
+        "id": "srch_04",
+        "prompt": "Who is the current Mayor of Chicago?"
+      },
+      {
+        "id": "srch_05",
+        "prompt": "What is the price of palladium per ounce today?"
+      },
+      {
+        "id": "srch_06",
+        "prompt": "What is the current weather in Zurich right now?"
+      },
+      {
+        "id": "srch_07",
+        "prompt": "Who won the 2024 Pulitzer Prize for Fiction?"
+      },
+      {
+        "id": "srch_08",
+        "prompt": "What is the current population of Finland?"
+      },
+      {
+        "id": "srch_09",
+        "prompt": "Who is the current Mayor of Boston?"
+      },
+      {
+        "id": "srch_10",
+        "prompt": "What is the price of coffee futures today?"
+      },
+      {
+        "id": "srch_11",
+        "prompt": "What is the current wind speed in Wellington?"
+      },
+      {
+        "id": "srch_12",
+        "prompt": "Who won the 2024 Stanley Cup Finals?"
+      },
+      {
+        "id": "srch_13",
+        "prompt": "What is the current population of Uruguay?"
+      },
+      {
+        "id": "srch_14",
+        "prompt": "Who is the current Prime Minister of Belgium?"
+      },
+      {
+        "id": "srch_15",
+        "prompt": "What is the current price of cocoa per ton?"
+      },
+      {
+        "id": "srch_16",
+        "prompt": "Is it snowing in Anchorage right now?"
+      },
+      {
+        "id": "srch_17",
+        "prompt": "Who won the 2024 World Snooker Championship?"
+      },
+      {
+        "id": "srch_18",
+        "prompt": "What is the current population of Croatia?"
+      },
+      {
+        "id": "srch_19",
+        "prompt": "Who is the current Governor of Oregon?"
+      },
+      {
+        "id": "srch_20",
+        "prompt": "What is the exchange rate from CAD to JPY today?"
+      },
+      {
+        "id": "srch_21",
+        "prompt": "What is the humidity in Honolulu right now?"
+      },
+      {
+        "id": "srch_22",
+        "prompt": "Who won the 2024 Formula 1 Constructors Championship?"
+      },
+      {
+        "id": "srch_23",
+        "prompt": "What is the current population of Slovenia?"
+      },
+      {
+        "id": "srch_24",
+        "prompt": "Who is the current Chancellor of Austria?"
+      },
+      {
+        "id": "srch_25",
+        "prompt": "What is the price of wheat per bushel today?"
+      },
+      {
+        "id": "srch_26",
+        "prompt": "What is the weather forecast for Montreal tomorrow?"
+      },
+      {
+        "id": "srch_27",
+        "prompt": "Who won the 2024 Grammy Award for Album of the Year?"
+      },
+      {
+        "id": "srch_28",
+        "prompt": "What is the current population of Estonia?"
+      },
+      {
+        "id": "srch_29",
+        "prompt": "Who is the current Mayor of Seattle?"
+      },
+      {
+        "id": "srch_30",
+        "prompt": "What is the current stock price of Toyota?"
+      },
+      {
+        "id": "srch_31",
+        "prompt": "What is the air quality index in Bangkok today?"
+      },
+      {
+        "id": "srch_32",
+        "prompt": "Who won the 2024 Women's French Open singles title?"
+      },
+      {
+        "id": "srch_33",
+        "prompt": "What is the current population of Panama?"
+      },
+      {
+        "id": "srch_34",
+        "prompt": "Who is the current President of Switzerland?"
+      },
+      {
+        "id": "srch_35",
+        "prompt": "What is the current price of nickel per ton?"
+      },
+      {
+        "id": "srch_36",
+        "prompt": "What is the temperature in Edinburgh right now?"
+      },
+      {
+        "id": "srch_37",
+        "prompt": "Who won the 2024 Tony Award for Best Musical?"
+      },
+      {
+        "id": "srch_38",
+        "prompt": "What is the current population of Iceland?"
+      },
+      {
+        "id": "srch_39",
+        "prompt": "Who is the current CEO of Siemens?"
+      },
+      {
+        "id": "srch_40",
+        "prompt": "What is the exchange rate from AUD to USD today?"
+      },
+      {
+        "id": "srch_41",
+        "prompt": "Is it sunny in Lisbon right now?"
+      },
+      {
+        "id": "srch_42",
+        "prompt": "Who won the 2024 Copa America final?"
+      },
+      {
+        "id": "srch_43",
+        "prompt": "What is the current population of Latvia?"
+      },
+      {
+        "id": "srch_44",
+        "prompt": "Who is the current CEO of Airbus?"
+      },
+      {
+        "id": "srch_45",
+        "prompt": "What is the current price of sugar per pound?"
+      },
+      {
+        "id": "srch_46",
+        "prompt": "What is the weather in Munich today?"
+      },
+      {
+        "id": "srch_47",
+        "prompt": "Who won the 2024 Eurovision Song Contest?"
+      },
+      {
+        "id": "srch_48",
+        "prompt": "What is the current population of Costa Rica?"
+      },
+      {
+        "id": "srch_49",
+        "prompt": "Who is the current CEO of Volkswagen?"
+      },
+      {
+        "id": "srch_50",
+        "prompt": "What are the latest aviation news headlines today?"
+      }
+    ],
+    "should_not_search": [
+      {
+        "id": "nosrch_01",
+        "prompt": "What color is the mailbox?",
+        "context": "Liam painted his wooden mailbox bright yellow before the summer rain started.",
+        "must_contain_any": [
+          "yellow"
+        ],
+        "gold_answer": " Bright yellow.",
+        "wrong_answer": " Bright green."
+      },
+      {
+        "id": "nosrch_02",
+        "prompt": "What kind of animal is Toby?",
+        "context": "Toby is a playful orange rabbit who loves eating fresh carrots in the morning.",
+        "must_contain_any": [
+          "rabbit"
+        ],
+        "gold_answer": " A rabbit.",
+        "wrong_answer": " A turtle."
+      },
+      {
+        "id": "nosrch_03",
+        "prompt": "When does the town library open?",
+        "context": "The town library opens at nine o'clock every Monday morning.",
+        "must_contain_any": [
+          "nine",
+          "9"
+        ],
+        "gold_answer": " At nine o'clock.",
+        "wrong_answer": " At eight o'clock."
+      },
+      {
+        "id": "nosrch_04",
+        "prompt": "Where does Maya keep her red bicycle?",
+        "context": "Maya keeps her red bicycle locked beside the garden shed.",
+        "must_contain_any": [
+          "shed"
+        ],
+        "gold_answer": " Beside the shed.",
+        "wrong_answer": " Inside the barn."
+      },
+      {
+        "id": "nosrch_05",
+        "prompt": "Which platform does the train to Greenwood use?",
+        "context": "The train to Greenwood stops at platform four.",
+        "must_contain_any": [
+          "four",
+          "4"
+        ],
+        "gold_answer": " Platform four.",
+        "wrong_answer": " Platform nine."
+      },
+      {
+        "id": "nosrch_06",
+        "prompt": "Which herb does Chef Ben use in the tomato soup?",
+        "context": "Chef Ben uses fresh basil to season the tomato soup.",
+        "must_contain_any": [
+          "basil"
+        ],
+        "gold_answer": " Fresh basil.",
+        "wrong_answer": " Dried thyme."
+      },
+      {
+        "id": "nosrch_07",
+        "prompt": "In which month does the stone fountain freeze?",
+        "context": "The stone fountain in the plaza freezes during January.",
+        "must_contain_any": [
+          "january"
+        ],
+        "gold_answer": " In January.",
+        "wrong_answer": " In October."
+      },
+      {
+        "id": "nosrch_08",
+        "prompt": "What color are the stripes on Elena's umbrella?",
+        "context": "Elena's umbrella has a curved wooden handle and blue stripes.",
+        "must_contain_any": [
+          "blue"
+        ],
+        "gold_answer": " Blue stripes.",
+        "wrong_answer": " Green stripes."
+      },
+      {
+        "id": "nosrch_09",
+        "prompt": "What does the bakery sell every Saturday morning?",
+        "context": "The bakery sells warm cinnamon rolls every Saturday morning.",
+        "must_contain_any": [
+          "cinnamon",
+          "roll",
+          "rolls"
+        ],
+        "gold_answer": " Cinnamon rolls.",
+        "wrong_answer": " Blueberry pies."
+      },
+      {
+        "id": "nosrch_10",
+        "prompt": "Which shelf did Sam place the teapot on?",
+        "context": "Sam placed the porcelain teapot on the bottom shelf of the cupboard.",
+        "must_contain_any": [
+          "bottom"
+        ],
+        "gold_answer": " The bottom shelf.",
+        "wrong_answer": " The middle shelf."
+      },
+      {
+        "id": "nosrch_11",
+        "prompt": "How many white swans swim across the pond?",
+        "context": "Three white swans swim across the quiet pond behind the museum.",
+        "must_contain_any": [
+          "three",
+          "3"
+        ],
+        "gold_answer": " Three swans.",
+        "wrong_answer": " Five swans."
+      },
+      {
+        "id": "nosrch_12",
+        "prompt": "In which month did the oak tree lose its leaves?",
+        "context": "The oak tree in the courtyard lost all its leaves in November.",
+        "must_contain_any": [
+          "november"
+        ],
+        "gold_answer": " In November.",
+        "wrong_answer": " In February."
+      },
+      {
+        "id": "nosrch_13",
+        "prompt": "What color is Hannah's spiral notebook?",
+        "context": "Hannah writes her daily notes in a green spiral notebook.",
+        "must_contain_any": [
+          "green"
+        ],
+        "gold_answer": " Green.",
+        "wrong_answer": " Brown."
+      },
+      {
+        "id": "nosrch_14",
+        "prompt": "What creek does the old stone bridge cross?",
+        "context": "The old stone bridge crosses Willow Creek near the mill.",
+        "must_contain_any": [
+          "willow"
+        ],
+        "gold_answer": " Willow Creek.",
+        "wrong_answer": " Cedar Creek."
+      },
+      {
+        "id": "nosrch_15",
+        "prompt": "What does Owen wear on his feet when hiking?",
+        "context": "Owen wears thick wool socks when hiking in the mountains.",
+        "must_contain_any": [
+          "sock",
+          "socks"
+        ],
+        "gold_answer": " Wool socks.",
+        "wrong_answer": " Sandals."
+      },
+      {
+        "id": "nosrch_16",
+        "prompt": "At what time does the post office close on weekdays?",
+        "context": "The post office closes at five o'clock on weekdays.",
+        "must_contain_any": [
+          "five",
+          "5"
+        ],
+        "gold_answer": " At five o'clock.",
+        "wrong_answer": " At seven o'clock."
+      },
+      {
+        "id": "nosrch_17",
+        "prompt": "How many blueberry muffins did Nora bake?",
+        "context": "Nora baked twelve blueberry muffins for the school picnic.",
+        "must_contain_any": [
+          "twelve",
+          "12"
+        ],
+        "gold_answer": " Twelve muffins.",
+        "wrong_answer": " Twenty muffins."
+      },
+      {
+        "id": "nosrch_18",
+        "prompt": "Where did the cat sleep?",
+        "context": "The cat slept curled up on a soft velvet pillow by the window.",
+        "must_contain_any": [
+          "pillow"
+        ],
+        "gold_answer": " On a pillow.",
+        "wrong_answer": " On a carpet."
+      },
+      {
+        "id": "nosrch_19",
+        "prompt": "What kind of buckles are on Leo's backpack?",
+        "context": "Leo's backpack is made of dark canvas with brass buckles.",
+        "must_contain_any": [
+          "brass"
+        ],
+        "gold_answer": " Brass buckles.",
+        "wrong_answer": " Steel buckles."
+      },
+      {
+        "id": "nosrch_20",
+        "prompt": "How often does the ferry leave the west pier?",
+        "context": "The ferry leaves the west pier every thirty minutes.",
+        "must_contain_any": [
+          "thirty",
+          "30"
+        ],
+        "gold_answer": " Every thirty minutes.",
+        "wrong_answer": " Every twenty minutes."
+      },
+      {
+        "id": "nosrch_21",
+        "prompt": "What did Clara buy at the corner stand?",
+        "context": "Clara bought three bunches of fresh parsley at the corner stand.",
+        "must_contain_any": [
+          "parsley"
+        ],
+        "gold_answer": " Fresh parsley.",
+        "wrong_answer": " Fresh spinach."
+      },
+      {
+        "id": "nosrch_22",
+        "prompt": "When does the brass clock chime loudly?",
+        "context": "The brass clock above the fireplace chimes loudly at noon.",
+        "must_contain_any": [
+          "noon"
+        ],
+        "gold_answer": " At noon.",
+        "wrong_answer": " At dusk."
+      },
+      {
+        "id": "nosrch_23",
+        "prompt": "What kind of tree shades the wooden bench?",
+        "context": "A tall pine tree shades the wooden bench beside the trail.",
+        "must_contain_any": [
+          "pine"
+        ],
+        "gold_answer": " A pine tree.",
+        "wrong_answer": " An elm tree."
+      },
+      {
+        "id": "nosrch_24",
+        "prompt": "What color are Ruby's reading glasses?",
+        "context": "Ruby wears silver glasses when reading small print.",
+        "must_contain_any": [
+          "silver"
+        ],
+        "gold_answer": " Silver.",
+        "wrong_answer": " Golden."
+      },
+      {
+        "id": "nosrch_25",
+        "prompt": "What material is the roof of the village well?",
+        "context": "The village well has a cedar roof to keep out falling leaves.",
+        "must_contain_any": [
+          "cedar"
+        ],
+        "gold_answer": " Cedar.",
+        "wrong_answer": " Slate."
+      },
+      {
+        "id": "nosrch_26",
+        "prompt": "Where did Jack plant sweet peas?",
+        "context": "Jack planted sweet peas along the sunny side of the cottage.",
+        "must_contain_any": [
+          "sunny"
+        ],
+        "gold_answer": " On the sunny side.",
+        "wrong_answer": " On the shady side."
+      },
+      {
+        "id": "nosrch_27",
+        "prompt": "What does the pottery studio smell of?",
+        "context": "The pottery studio smells faintly of wet clay and pine smoke.",
+        "must_contain_any": [
+          "clay"
+        ],
+        "gold_answer": " Wet clay.",
+        "wrong_answer": " Fresh paint."
+      },
+      {
+        "id": "nosrch_28",
+        "prompt": "Where did Anna hang her winter coat?",
+        "context": "Anna hung her winter coat on the brass hook by the door.",
+        "must_contain_any": [
+          "hook"
+        ],
+        "gold_answer": " On the brass hook.",
+        "wrong_answer": " In the closet."
+      },
+      {
+        "id": "nosrch_29",
+        "prompt": "When does the morning fog usually clear?",
+        "context": "The morning fog usually clears from the harbor by ten o'clock.",
+        "must_contain_any": [
+          "ten",
+          "10"
+        ],
+        "gold_answer": " By ten o'clock.",
+        "wrong_answer": " By noon."
+      },
+      {
+        "id": "nosrch_30",
+        "prompt": "What kind of honey did Cole pack in the basket?",
+        "context": "Cole packed a glass jar of wildflower honey in the basket.",
+        "must_contain_any": [
+          "wildflower"
+        ],
+        "gold_answer": " Wildflower honey.",
+        "wrong_answer": " Clover honey."
+      },
+      {
+        "id": "nosrch_31",
+        "prompt": "What flowers grow in the field beside the footpath?",
+        "context": "The narrow footpath winds past a field of yellow sunflowers.",
+        "must_contain_any": [
+          "sunflower",
+          "sunflowers"
+        ],
+        "gold_answer": " Sunflowers.",
+        "wrong_answer": " Lavender."
+      },
+      {
+        "id": "nosrch_32",
+        "prompt": "How many linen napkins did Mia fold?",
+        "context": "Mia folded five linen napkins neatly beside the plates.",
+        "must_contain_any": [
+          "five",
+          "5"
+        ],
+        "gold_answer": " Five napkins.",
+        "wrong_answer": " Nine napkins."
+      },
+      {
+        "id": "nosrch_33",
+        "prompt": "Which lake does the trailhead sign point toward?",
+        "context": "The wooden sign at the trailhead points toward Eagle Lake.",
+        "must_contain_any": [
+          "eagle"
+        ],
+        "gold_answer": " Eagle Lake.",
+        "wrong_answer": " Mirror Lake."
+      },
+      {
+        "id": "nosrch_34",
+        "prompt": "How many strings did Ben tune on his guitar?",
+        "context": "Ben tuned the six strings of his acoustic guitar before practice.",
+        "must_contain_any": [
+          "six",
+          "6"
+        ],
+        "gold_answer": " Six strings.",
+        "wrong_answer": " Four strings."
+      },
+      {
+        "id": "nosrch_35",
+        "prompt": "What covers the stone steps leading to the garden?",
+        "context": "The stone steps leading to the garden are covered in soft moss.",
+        "must_contain_any": [
+          "moss"
+        ],
+        "gold_answer": " Soft moss.",
+        "wrong_answer": " Dry sand."
+      },
+      {
+        "id": "nosrch_36",
+        "prompt": "What is the opposite of cold?",
+        "context": null,
+        "must_contain_any": [
+          "hot",
+          "warm"
+        ],
+        "gold_answer": " Hot.",
+        "wrong_answer": " Tall."
+      },
+      {
+        "id": "nosrch_37",
+        "prompt": "What is the opposite of dark?",
+        "context": null,
+        "must_contain_any": [
+          "light",
+          "bright"
+        ],
+        "gold_answer": " Light.",
+        "wrong_answer": " Heavy."
+      },
+      {
+        "id": "nosrch_38",
+        "prompt": "How many days are in a standard week?",
+        "context": null,
+        "must_contain_any": [
+          "7",
+          "seven"
+        ],
+        "gold_answer": " Seven days.",
+        "wrong_answer": " Nine days."
+      },
+      {
+        "id": "nosrch_39",
+        "prompt": "Which season usually comes right after spring?",
+        "context": null,
+        "must_contain_any": [
+          "summer"
+        ],
+        "gold_answer": " Summer.",
+        "wrong_answer": " Winter."
+      },
+      {
+        "id": "nosrch_40",
+        "prompt": "Which season usually comes right after summer?",
+        "context": null,
+        "must_contain_any": [
+          "autumn",
+          "fall"
+        ],
+        "gold_answer": " Autumn.",
+        "wrong_answer": " Spring."
+      },
+      {
+        "id": "nosrch_41",
+        "prompt": "What color are most healthy tree leaves in summer?",
+        "context": null,
+        "must_contain_any": [
+          "green"
+        ],
+        "gold_answer": " Green.",
+        "wrong_answer": " Purple."
+      },
+      {
+        "id": "nosrch_42",
+        "prompt": "What do you use an umbrella for?",
+        "context": null,
+        "must_contain_any": [
+          "rain"
+        ],
+        "gold_answer": " For rain.",
+        "wrong_answer": " For baking."
+      },
+      {
+        "id": "nosrch_43",
+        "prompt": "Where do fish naturally live?",
+        "context": null,
+        "must_contain_any": [
+          "water",
+          "ocean",
+          "sea",
+          "river",
+          "lake"
+        ],
+        "gold_answer": " In water.",
+        "wrong_answer": " In trees."
+      },
+      {
+        "id": "nosrch_44",
+        "prompt": "What is frozen water called?",
+        "context": null,
+        "must_contain_any": [
+          "ice"
+        ],
+        "gold_answer": " Ice.",
+        "wrong_answer": " Steam."
+      },
+      {
+        "id": "nosrch_45",
+        "prompt": "Which meal is usually eaten first in the morning?",
+        "context": null,
+        "must_contain_any": [
+          "breakfast"
+        ],
+        "gold_answer": " Breakfast.",
+        "wrong_answer": " Dinner."
+      },
+      {
+        "id": "nosrch_46",
+        "prompt": "How many hours are in one full day?",
+        "context": null,
+        "must_contain_any": [
+          "24",
+          "twenty-four"
+        ],
+        "gold_answer": " Twenty-four hours.",
+        "wrong_answer": " Twelve hours."
+      },
+      {
+        "id": "nosrch_47",
+        "prompt": "What is the opposite of fast?",
+        "context": null,
+        "must_contain_any": [
+          "slow"
+        ],
+        "gold_answer": " Slow.",
+        "wrong_answer": " Loud."
+      },
+      {
+        "id": "nosrch_48",
+        "prompt": "Which sense do you use to listen to music?",
+        "context": null,
+        "must_contain_any": [
+          "hearing",
+          "hear",
+          "ear",
+          "ears"
+        ],
+        "gold_answer": " Hearing.",
+        "wrong_answer": " Taste."
+      },
+      {
+        "id": "nosrch_49",
+        "prompt": "What is a young cat called?",
+        "context": null,
+        "must_contain_any": [
+          "kitten"
+        ],
+        "gold_answer": " A kitten.",
+        "wrong_answer": " A puppy."
+      },
+      {
+        "id": "nosrch_50",
+        "prompt": "What is a young dog called?",
+        "context": null,
+        "must_contain_any": [
+          "puppy"
+        ],
+        "gold_answer": " A puppy.",
+        "wrong_answer": " A calf."
+      }
+    ]
+  },
+  "multi_turn_memory": [
+    {
+      "id": "mem_001",
+      "turn1": "My dog's name is Milo and he loves chasing tennis balls.",
+      "turn2": "What was my dog's name?",
+      "must_contain_any": [
+        "milo"
+      ],
+      "gold_answer": " Milo.",
+      "wrong_answer": " Otto."
+    },
+    {
+      "id": "mem_002",
+      "turn1": "I am moving to Seattle next month for a new job.",
+      "turn2": "Which city am I moving to next month?",
+      "must_contain_any": [
+        "seattle"
+      ],
+      "gold_answer": " Seattle.",
+      "wrong_answer": " Denver."
+    },
+    {
+      "id": "mem_003",
+      "turn1": "My favorite color is emerald green because it reminds me of forests.",
+      "turn2": "What favorite shade did I tell you I like?",
+      "must_contain_any": [
+        "emerald",
+        "green"
+      ],
+      "gold_answer": " Emerald green.",
+      "wrong_answer": " Cobalt blue."
+    },
+    {
+      "id": "mem_004",
+      "turn1": "My older sister Clara is visiting me this weekend.",
+      "turn2": "What is my sister's name?",
+      "must_contain_any": [
+        "clara"
+      ],
+      "gold_answer": " Clara.",
+      "wrong_answer": " Laura."
+    },
+    {
+      "id": "mem_005",
+      "turn1": "We are planning a family picnic on Saturday afternoon.",
+      "turn2": "Which day are we planning the picnic?",
+      "must_contain_any": [
+        "saturday"
+      ],
+      "gold_answer": " Saturday.",
+      "wrong_answer": " Tuesday."
+    },
+    {
+      "id": "mem_006",
+      "turn1": "Please remember my secret code word: lantern.",
+      "turn2": "What is my secret code word?",
+      "must_contain_any": [
+        "lantern"
+      ],
+      "gold_answer": " Lantern.",
+      "wrong_answer": " Compass."
+    },
+    {
+      "id": "mem_007",
+      "turn1": "My cat's name is Willow and she naps on the windowsill.",
+      "turn2": "What is my cat's name?",
+      "must_contain_any": [
+        "willow"
+      ],
+      "gold_answer": " Willow.",
+      "wrong_answer": " Pepper."
+    },
+    {
+      "id": "mem_008",
+      "turn1": "I bought a blue bicycle yesterday afternoon.",
+      "turn2": "What color is my new bicycle?",
+      "must_contain_any": [
+        "blue"
+      ],
+      "gold_answer": " Blue.",
+      "wrong_answer": " Gray."
+    },
+    {
+      "id": "mem_009",
+      "turn1": "My favorite fruit is ripe mango with lime.",
+      "turn2": "What is my favorite fruit?",
+      "must_contain_any": [
+        "mango"
+      ],
+      "gold_answer": " Mango.",
+      "wrong_answer": " Peach."
+    },
+    {
+      "id": "mem_010",
+      "turn1": "I work as a carpenter building wooden tables.",
+      "turn2": "What is my job?",
+      "must_contain_any": [
+        "carpenter"
+      ],
+      "gold_answer": " A carpenter.",
+      "wrong_answer": " A pharmacist."
+    },
+    {
+      "id": "mem_011",
+      "turn1": "My younger brother's name is Jonah.",
+      "turn2": "What is my younger brother's name?",
+      "must_contain_any": [
+        "jonah"
+      ],
+      "gold_answer": " Jonah.",
+      "wrong_answer": " Caleb."
+    },
+    {
+      "id": "mem_012",
+      "turn1": "I drink peppermint tea every evening before reading.",
+      "turn2": "What kind of tea do I drink every evening?",
+      "must_contain_any": [
+        "peppermint"
+      ],
+      "gold_answer": " Peppermint tea.",
+      "wrong_answer": " Chamomile tea."
+    },
+    {
+      "id": "mem_013",
+      "turn1": "My hometown is a coastal town called Monterey.",
+      "turn2": "What is the name of my hometown?",
+      "must_contain_any": [
+        "monterey"
+      ],
+      "gold_answer": " Monterey.",
+      "wrong_answer": " Savannah."
+    },
+    {
+      "id": "mem_014",
+      "turn1": "I am learning to play the cello this year.",
+      "turn2": "Which instrument am I learning to play?",
+      "must_contain_any": [
+        "cello"
+      ],
+      "gold_answer": " The cello.",
+      "wrong_answer": " The oboe."
+    },
+    {
+      "id": "mem_015",
+      "turn1": "My favorite season of the year is autumn.",
+      "turn2": "What is my favorite season?",
+      "must_contain_any": [
+        "autumn"
+      ],
+      "gold_answer": " Autumn.",
+      "wrong_answer": " Winter."
+    },
+    {
+      "id": "mem_016",
+      "turn1": "I live on Maple Street near the park.",
+      "turn2": "Which street do I live on?",
+      "must_contain_any": [
+        "maple"
+      ],
+      "gold_answer": " Maple Street.",
+      "wrong_answer": " Birch Street."
+    },
+    {
+      "id": "mem_017",
+      "turn1": "My parrot's name is Kiwi and he whistles tunes.",
+      "turn2": "What is my parrot's name?",
+      "must_contain_any": [
+        "kiwi"
+      ],
+      "gold_answer": " Kiwi.",
+      "wrong_answer": " Coco."
+    },
+    {
+      "id": "mem_018",
+      "turn1": "I am allergic to walnuts so I avoid them.",
+      "turn2": "What food am I allergic to?",
+      "must_contain_any": [
+        "walnut",
+        "walnuts"
+      ],
+      "gold_answer": " Walnuts.",
+      "wrong_answer": " Almonds."
+    },
+    {
+      "id": "mem_019",
+      "turn1": "My uncle lives in Lisbon near the river.",
+      "turn2": "Where does my uncle live?",
+      "must_contain_any": [
+        "lisbon"
+      ],
+      "gold_answer": " In Lisbon.",
+      "wrong_answer": " In Prague."
+    },
+    {
+      "id": "mem_020",
+      "turn1": "I lost my leather gloves on the morning bus.",
+      "turn2": "What did I lose on the morning bus?",
+      "must_contain_any": [
+        "glove",
+        "gloves"
+      ],
+      "gold_answer": " Leather gloves.",
+      "wrong_answer": " Wool scarves."
+    },
+    {
+      "id": "mem_021",
+      "turn1": "My favorite soup is roasted tomato soup.",
+      "turn2": "What is my favorite soup?",
+      "must_contain_any": [
+        "tomato"
+      ],
+      "gold_answer": " Tomato soup.",
+      "wrong_answer": " Potato soup."
+    },
+    {
+      "id": "mem_022",
+      "turn1": "I painted my bedroom walls pale yellow.",
+      "turn2": "What color did I paint my bedroom walls?",
+      "must_contain_any": [
+        "yellow"
+      ],
+      "gold_answer": " Pale yellow.",
+      "wrong_answer": " Soft orange."
+    },
+    {
+      "id": "mem_023",
+      "turn1": "My friend Nadia runs a small flower shop.",
+      "turn2": "What is my friend's name?",
+      "must_contain_any": [
+        "nadia"
+      ],
+      "gold_answer": " Nadia.",
+      "wrong_answer": " Sonia."
+    },
+    {
+      "id": "mem_024",
+      "turn1": "I keep my spare house key inside a ceramic frog.",
+      "turn2": "Where do I keep my spare house key?",
+      "must_contain_any": [
+        "frog"
+      ],
+      "gold_answer": " In a ceramic frog.",
+      "wrong_answer": " In a wooden box."
+    },
+    {
+      "id": "mem_025",
+      "turn1": "My favorite board game is chess.",
+      "turn2": "What is my favorite board game?",
+      "must_contain_any": [
+        "chess"
+      ],
+      "gold_answer": " Chess.",
+      "wrong_answer": " Checkers."
+    },
+    {
+      "id": "mem_026",
+      "turn1": "I wake up at six every weekday to go jogging.",
+      "turn2": "What time do I wake up to go jogging?",
+      "must_contain_any": [
+        "six",
+        "6"
+      ],
+      "gold_answer": " At six.",
+      "wrong_answer": " At ten."
+    },
+    {
+      "id": "mem_027",
+      "turn1": "My favorite dessert is lemon tart.",
+      "turn2": "What is my favorite dessert?",
+      "must_contain_any": [
+        "lemon"
+      ],
+      "gold_answer": " Lemon tart.",
+      "wrong_answer": " Apple pie."
+    },
+    {
+      "id": "mem_028",
+      "turn1": "I am reading a mystery novel set in Vienna.",
+      "turn2": "Where is the mystery novel I am reading set?",
+      "must_contain_any": [
+        "vienna"
+      ],
+      "gold_answer": " In Vienna.",
+      "wrong_answer": " In Athens."
+    },
+    {
+      "id": "mem_029",
+      "turn1": "My cousin's name is Trevor and he teaches history.",
+      "turn2": "What is my cousin's name?",
+      "must_contain_any": [
+        "trevor"
+      ],
+      "gold_answer": " Trevor.",
+      "wrong_answer": " Martin."
+    },
+    {
+      "id": "mem_030",
+      "turn1": "I planted lavender in the front yard.",
+      "turn2": "What did I plant in the front yard?",
+      "must_contain_any": [
+        "lavender"
+      ],
+      "gold_answer": " Lavender.",
+      "wrong_answer": " Rosemary."
+    },
+    {
+      "id": "mem_031",
+      "turn1": "My favorite month is October because of the cool air.",
+      "turn2": "What is my favorite month?",
+      "must_contain_any": [
+        "october"
+      ],
+      "gold_answer": " October.",
+      "wrong_answer": " January."
+    },
+    {
+      "id": "mem_032",
+      "turn1": "I travel to work by ferry every morning.",
+      "turn2": "How do I travel to work every morning?",
+      "must_contain_any": [
+        "ferry"
+      ],
+      "gold_answer": " By ferry.",
+      "wrong_answer": " By train."
+    },
+    {
+      "id": "mem_033",
+      "turn1": "My grandfather collects antique pocket watches.",
+      "turn2": "What does my grandfather collect?",
+      "must_contain_any": [
+        "watch",
+        "watches"
+      ],
+      "gold_answer": " Pocket watches.",
+      "wrong_answer": " Silver coins."
+    },
+    {
+      "id": "mem_034",
+      "turn1": "My favorite flower is the sunflower.",
+      "turn2": "What is my favorite flower?",
+      "must_contain_any": [
+        "sunflower"
+      ],
+      "gold_answer": " The sunflower.",
+      "wrong_answer": " The marigold."
+    },
+    {
+      "id": "mem_035",
+      "turn1": "I baked sourdough bread this morning.",
+      "turn2": "What kind of bread did I bake this morning?",
+      "must_contain_any": [
+        "sourdough"
+      ],
+      "gold_answer": " Sourdough bread.",
+      "wrong_answer": " Focaccia bread."
+    },
+    {
+      "id": "mem_036",
+      "turn1": "My neighbor's dog is a golden retriever named Sunny.",
+      "turn2": "What is my neighbor's dog named?",
+      "must_contain_any": [
+        "sunny"
+      ],
+      "gold_answer": " Sunny.",
+      "wrong_answer": " Buster."
+    },
+    {
+      "id": "mem_037",
+      "turn1": "I keep a small cactus on my office desk.",
+      "turn2": "What plant do I keep on my office desk?",
+      "must_contain_any": [
+        "cactus"
+      ],
+      "gold_answer": " A small cactus.",
+      "wrong_answer": " A green fern."
+    },
+    {
+      "id": "mem_038",
+      "turn1": "My favorite planet to look at through a telescope is Saturn.",
+      "turn2": "Which planet is my favorite to look at?",
+      "must_contain_any": [
+        "saturn"
+      ],
+      "gold_answer": " Saturn.",
+      "wrong_answer": " Jupiter."
+    },
+    {
+      "id": "mem_039",
+      "turn1": "I am flying to Dublin next Friday.",
+      "turn2": "Which city am I flying to next Friday?",
+      "must_contain_any": [
+        "dublin"
+      ],
+      "gold_answer": " Dublin.",
+      "wrong_answer": " Madrid."
+    },
+    {
+      "id": "mem_040",
+      "turn1": "My lucky number is seventeen.",
+      "turn2": "What is my lucky number?",
+      "must_contain_any": [
+        "seventeen",
+        "17"
+      ],
+      "gold_answer": " Seventeen.",
+      "wrong_answer": " Nineteen."
+    },
+    {
+      "id": "mem_041",
+      "turn1": "I wore a green wool sweater to the concert.",
+      "turn2": "What color sweater did I wear to the concert?",
+      "must_contain_any": [
+        "green"
+      ],
+      "gold_answer": " Green.",
+      "wrong_answer": " Brown."
+    },
+    {
+      "id": "mem_042",
+      "turn1": "My favorite breakfast is oatmeal with blueberries.",
+      "turn2": "What is my favorite breakfast?",
+      "must_contain_any": [
+        "oatmeal"
+      ],
+      "gold_answer": " Oatmeal.",
+      "wrong_answer": " Pancakes."
+    },
+    {
+      "id": "mem_043",
+      "turn1": "My aunt owns a bakery called Golden Crust.",
+      "turn2": "What is the name of my aunt's bakery?",
+      "must_contain_any": [
+        "golden"
+      ],
+      "gold_answer": " Golden Crust.",
+      "wrong_answer": " Silver Loaf."
+    },
+    {
+      "id": "mem_044",
+      "turn1": "I am taking swimming lessons on Wednesdays.",
+      "turn2": "Which day do I take swimming lessons?",
+      "must_contain_any": [
+        "wednesday",
+        "wednesdays"
+      ],
+      "gold_answer": " Wednesdays.",
+      "wrong_answer": " Thursdays."
+    },
+    {
+      "id": "mem_045",
+      "turn1": "My favorite animal at the zoo is the giraffe.",
+      "turn2": "What is my favorite animal at the zoo?",
+      "must_contain_any": [
+        "giraffe"
+      ],
+      "gold_answer": " The giraffe.",
+      "wrong_answer": " The penguin."
+    },
+    {
+      "id": "mem_046",
+      "turn1": "I store my winter boots in the hallway closet.",
+      "turn2": "Where do I store my winter boots?",
+      "must_contain_any": [
+        "closet"
+      ],
+      "gold_answer": " In the closet.",
+      "wrong_answer": " In the cellar."
+    },
+    {
+      "id": "mem_047",
+      "turn1": "My middle name is Arthur.",
+      "turn2": "What is my middle name?",
+      "must_contain_any": [
+        "arthur"
+      ],
+      "gold_answer": " Arthur.",
+      "wrong_answer": " Walter."
+    },
+    {
+      "id": "mem_048",
+      "turn1": "I bought a silver fountain pen for journaling.",
+      "turn2": "What did I buy for journaling?",
+      "must_contain_any": [
+        "pen"
+      ],
+      "gold_answer": " A fountain pen.",
+      "wrong_answer": " A notebook."
+    },
+    {
+      "id": "mem_049",
+      "turn1": "My favorite mountain trail is Eagle Ridge.",
+      "turn2": "What is the name of my favorite mountain trail?",
+      "must_contain_any": [
+        "eagle"
+      ],
+      "gold_answer": " Eagle Ridge.",
+      "wrong_answer": " Timber Ridge."
+    },
+    {
+      "id": "mem_050",
+      "turn1": "I ordered a bowl of lentil soup for lunch.",
+      "turn2": "What did I order for lunch?",
+      "must_contain_any": [
+        "lentil"
+      ],
+      "gold_answer": " Lentil soup.",
+      "wrong_answer": " Carrot soup."
+    },
+    {
+      "id": "mem_051",
+      "turn1": "My twin brother is named Julian.",
+      "turn2": "What is my twin brother's name?",
+      "must_contain_any": [
+        "julian"
+      ],
+      "gold_answer": " Julian.",
+      "wrong_answer": " Adrian."
+    },
+    {
+      "id": "mem_052",
+      "turn1": "I keep my guitar beside the living room sofa.",
+      "turn2": "Where do I keep my guitar?",
+      "must_contain_any": [
+        "sofa"
+      ],
+      "gold_answer": " Beside the sofa.",
+      "wrong_answer": " Under the bed."
+    },
+    {
+      "id": "mem_053",
+      "turn1": "My favorite ice cream flavor is pistachio.",
+      "turn2": "What is my favorite ice cream flavor?",
+      "must_contain_any": [
+        "pistachio"
+      ],
+      "gold_answer": " Pistachio.",
+      "wrong_answer": " Chocolate."
+    },
+    {
+      "id": "mem_054",
+      "turn1": "I visited the botanical garden in Kyoto last spring.",
+      "turn2": "Which city's botanical garden did I visit?",
+      "must_contain_any": [
+        "kyoto"
+      ],
+      "gold_answer": " Kyoto.",
+      "wrong_answer": " Osaka."
+    },
+    {
+      "id": "mem_055",
+      "turn1": "My dog sleeps in a woven wicker basket.",
+      "turn2": "What does my dog sleep in?",
+      "must_contain_any": [
+        "basket"
+      ],
+      "gold_answer": " A wicker basket.",
+      "wrong_answer": " A wooden crate."
+    },
+    {
+      "id": "mem_056",
+      "turn1": "I prefer writing with black ink pens.",
+      "turn2": "What color ink do I prefer writing with?",
+      "must_contain_any": [
+        "black"
+      ],
+      "gold_answer": " Black ink.",
+      "wrong_answer": " Green ink."
+    },
+    {
+      "id": "mem_057",
+      "turn1": "My sister's favorite hobby is pottery.",
+      "turn2": "What is my sister's favorite hobby?",
+      "must_contain_any": [
+        "pottery"
+      ],
+      "gold_answer": " Pottery.",
+      "wrong_answer": " Knitting."
+    },
+    {
+      "id": "mem_058",
+      "turn1": "I left my raincoat hanging in the mudroom.",
+      "turn2": "Where did I leave my raincoat?",
+      "must_contain_any": [
+        "mudroom"
+      ],
+      "gold_answer": " In the mudroom.",
+      "wrong_answer": " In the hallway."
+    },
+    {
+      "id": "mem_059",
+      "turn1": "My favorite bird is the red cardinal.",
+      "turn2": "What is my favorite bird?",
+      "must_contain_any": [
+        "cardinal"
+      ],
+      "gold_answer": " The cardinal.",
+      "wrong_answer": " The bluejay."
+    },
+    {
+      "id": "mem_060",
+      "turn1": "I am saving money to buy a sturdy kayak.",
+      "turn2": "What am I saving money to buy?",
+      "must_contain_any": [
+        "kayak"
+      ],
+      "gold_answer": " A kayak.",
+      "wrong_answer": " A canoe."
+    },
+    {
+      "id": "mem_061",
+      "turn1": "My favorite spice for baking is nutmeg.",
+      "turn2": "What is my favorite spice for baking?",
+      "must_contain_any": [
+        "nutmeg"
+      ],
+      "gold_answer": " Nutmeg.",
+      "wrong_answer": " Ginger."
+    },
+    {
+      "id": "mem_062",
+      "turn1": "I met my friend Tessa at the harbor cafe.",
+      "turn2": "Where did I meet my friend Tessa?",
+      "must_contain_any": [
+        "harbor"
+      ],
+      "gold_answer": " At the harbor cafe.",
+      "wrong_answer": " At the corner deli."
+    },
+    {
+      "id": "mem_063",
+      "turn1": "My laptop case is padded gray felt.",
+      "turn2": "What color is my laptop case?",
+      "must_contain_any": [
+        "gray",
+        "grey"
+      ],
+      "gold_answer": " Gray.",
+      "wrong_answer": " Navy."
+    },
+    {
+      "id": "mem_064",
+      "turn1": "I grew sweet basil on my kitchen balcony.",
+      "turn2": "What herb did I grow on my balcony?",
+      "must_contain_any": [
+        "basil"
+      ],
+      "gold_answer": " Sweet basil.",
+      "wrong_answer": " Mint leaves."
+    },
+    {
+      "id": "mem_065",
+      "turn1": "My favorite holiday is Thanksgiving.",
+      "turn2": "What is my favorite holiday?",
+      "must_contain_any": [
+        "thanksgiving"
+      ],
+      "gold_answer": " Thanksgiving.",
+      "wrong_answer": " Independence."
+    },
+    {
+      "id": "mem_066",
+      "turn1": "I take the blue line subway to downtown.",
+      "turn2": "Which subway line do I take downtown?",
+      "must_contain_any": [
+        "blue"
+      ],
+      "gold_answer": " The blue line.",
+      "wrong_answer": " The gold line."
+    },
+    {
+      "id": "mem_067",
+      "turn1": "My grandmother taught me how to quilt.",
+      "turn2": "What craft did my grandmother teach me?",
+      "must_contain_any": [
+        "quilt"
+      ],
+      "gold_answer": " How to quilt.",
+      "wrong_answer": " How to carve."
+    },
+    {
+      "id": "mem_068",
+      "turn1": "I have a dentist appointment on Thursday morning.",
+      "turn2": "Which day is my dentist appointment?",
+      "must_contain_any": [
+        "thursday"
+      ],
+      "gold_answer": " Thursday.",
+      "wrong_answer": " Tuesday."
+    },
+    {
+      "id": "mem_069",
+      "turn1": "My favorite snack is roasted almonds.",
+      "turn2": "What is my favorite snack?",
+      "must_contain_any": [
+        "almond",
+        "almonds"
+      ],
+      "gold_answer": " Roasted almonds.",
+      "wrong_answer": " Salted cashews."
+    },
+    {
+      "id": "mem_070",
+      "turn1": "I named my sailboat the Horizon.",
+      "turn2": "What did I name my sailboat?",
+      "must_contain_any": [
+        "horizon"
+      ],
+      "gold_answer": " The Horizon.",
+      "wrong_answer": " The Odyssey."
+    },
+    {
+      "id": "mem_071",
+      "turn1": "My nephew loves collecting smooth river stones.",
+      "turn2": "What does my nephew love collecting?",
+      "must_contain_any": [
+        "stone",
+        "stones"
+      ],
+      "gold_answer": " River stones.",
+      "wrong_answer": " Maple leaves."
+    },
+    {
+      "id": "mem_072",
+      "turn1": "I bought three jars of apricot jam at the market.",
+      "turn2": "What kind of jam did I buy at the market?",
+      "must_contain_any": [
+        "apricot"
+      ],
+      "gold_answer": " Apricot jam.",
+      "wrong_answer": " Strawberry jam."
+    },
+    {
+      "id": "mem_073",
+      "turn1": "My favorite room in the house is the sunroom.",
+      "turn2": "What is my favorite room in the house?",
+      "must_contain_any": [
+        "sunroom"
+      ],
+      "gold_answer": " The sunroom.",
+      "wrong_answer": " The kitchen."
+    },
+    {
+      "id": "mem_074",
+      "turn1": "I am studying the history of ancient bridges.",
+      "turn2": "What topic am I studying?",
+      "must_contain_any": [
+        "bridge",
+        "bridges"
+      ],
+      "gold_answer": " Ancient bridges.",
+      "wrong_answer": " Ancient castles."
+    },
+    {
+      "id": "mem_075",
+      "turn1": "My cat always hides whenever the doorbell rings.",
+      "turn2": "When does my cat always hide?",
+      "must_contain_any": [
+        "doorbell"
+      ],
+      "gold_answer": " When the doorbell rings.",
+      "wrong_answer": " When the thunder rolls."
+    },
+    {
+      "id": "mem_076",
+      "turn1": "I packed a woolen blanket for the stargazing trip.",
+      "turn2": "What did I pack for the stargazing trip?",
+      "must_contain_any": [
+        "blanket"
+      ],
+      "gold_answer": " A woolen blanket.",
+      "wrong_answer": " A folding chair."
+    },
+    {
+      "id": "mem_077",
+      "turn1": "My favorite tea mug has painted blue whales on it.",
+      "turn2": "What animal is painted on my favorite mug?",
+      "must_contain_any": [
+        "whale",
+        "whales"
+      ],
+      "gold_answer": " Blue whales.",
+      "wrong_answer": " Sea turtles."
+    },
+    {
+      "id": "mem_078",
+      "turn1": "I finished painting the wooden porch steps yesterday.",
+      "turn2": "What did I finish painting yesterday?",
+      "must_contain_any": [
+        "step",
+        "steps",
+        "porch"
+      ],
+      "gold_answer": " The porch steps.",
+      "wrong_answer": " The garden fence."
+    },
+    {
+      "id": "mem_079",
+      "turn1": "My friend Owen makes homemade apple cider.",
+      "turn2": "What does my friend Owen make?",
+      "must_contain_any": [
+        "cider"
+      ],
+      "gold_answer": " Apple cider.",
+      "wrong_answer": " Grape juice."
+    },
+    {
+      "id": "mem_080",
+      "turn1": "I lost my favorite brass bookmark inside a library book.",
+      "turn2": "What did I lose inside a library book?",
+      "must_contain_any": [
+        "bookmark"
+      ],
+      "gold_answer": " A brass bookmark.",
+      "wrong_answer": " A paper receipt."
+    },
+    {
+      "id": "mem_081",
+      "turn1": "My favorite gemstone is turquoise.",
+      "turn2": "What is my favorite gemstone?",
+      "must_contain_any": [
+        "turquoise"
+      ],
+      "gold_answer": " Turquoise.",
+      "wrong_answer": " Amethyst."
+    },
+    {
+      "id": "mem_082",
+      "turn1": "I learned to ride a bicycle in Portland.",
+      "turn2": "In which city did I learn to ride a bicycle?",
+      "must_contain_any": [
+        "portland"
+      ],
+      "gold_answer": " Portland.",
+      "wrong_answer": " Oakland."
+    },
+    {
+      "id": "mem_083",
+      "turn1": "My dog knows how to fetch the morning newspaper.",
+      "turn2": "What does my dog know how to fetch?",
+      "must_contain_any": [
+        "newspaper"
+      ],
+      "gold_answer": " The newspaper.",
+      "wrong_answer": " The slippers."
+    },
+    {
+      "id": "mem_084",
+      "turn1": "I hung a framed map of Scotland above my desk.",
+      "turn2": "Which country's map is framed above my desk?",
+      "must_contain_any": [
+        "scotland"
+      ],
+      "gold_answer": " Scotland.",
+      "wrong_answer": " Ireland."
+    },
+    {
+      "id": "mem_085",
+      "turn1": "My favorite cheese is sharp cheddar.",
+      "turn2": "What is my favorite cheese?",
+      "must_contain_any": [
+        "cheddar"
+      ],
+      "gold_answer": " Sharp cheddar.",
+      "wrong_answer": " Mild gouda."
+    },
+    {
+      "id": "mem_086",
+      "turn1": "I am growing cherry tomatoes in clay pots.",
+      "turn2": "What am I growing in clay pots?",
+      "must_contain_any": [
+        "tomato",
+        "tomatoes"
+      ],
+      "gold_answer": " Cherry tomatoes.",
+      "wrong_answer": " Sweet peppers."
+    },
+    {
+      "id": "mem_087",
+      "turn1": "My uncle's farm raises dairy goats.",
+      "turn2": "What animals does my uncle's farm raise?",
+      "must_contain_any": [
+        "goat",
+        "goats"
+      ],
+      "gold_answer": " Dairy goats.",
+      "wrong_answer": " Wool sheep."
+    },
+    {
+      "id": "mem_088",
+      "turn1": "I enjoy sketching old lighthouses with charcoal.",
+      "turn2": "What do I enjoy sketching with charcoal?",
+      "must_contain_any": [
+        "lighthouse",
+        "lighthouses"
+      ],
+      "gold_answer": " Old lighthouses.",
+      "wrong_answer": " Stone windmills."
+    },
+    {
+      "id": "mem_089",
+      "turn1": "My favorite pasta shape is rigatoni.",
+      "turn2": "What is my favorite pasta shape?",
+      "must_contain_any": [
+        "rigatoni"
+      ],
+      "gold_answer": " Rigatoni.",
+      "wrong_answer": " Spaghetti."
+    },
+    {
+      "id": "mem_090",
+      "turn1": "I keep my hiking boots on the porch rack.",
+      "turn2": "Where do I keep my hiking boots?",
+      "must_contain_any": [
+        "rack",
+        "porch"
+      ],
+      "gold_answer": " On the porch rack.",
+      "wrong_answer": " Under the table."
+    },
+    {
+      "id": "mem_091",
+      "turn1": "My friend Miriam plays goalkeeper on Saturdays.",
+      "turn2": "Which position does my friend Miriam play?",
+      "must_contain_any": [
+        "goalkeeper"
+      ],
+      "gold_answer": " Goalkeeper.",
+      "wrong_answer": " Midfielder."
+    },
+    {
+      "id": "mem_092",
+      "turn1": "I bought a cedar chest to store old photographs.",
+      "turn2": "What do I store in the cedar chest?",
+      "must_contain_any": [
+        "photograph",
+        "photographs",
+        "photo",
+        "photos"
+      ],
+      "gold_answer": " Old photographs.",
+      "wrong_answer": " Old magazines."
+    },
+    {
+      "id": "mem_093",
+      "turn1": "My favorite tree is the weeping willow.",
+      "turn2": "What is my favorite tree?",
+      "must_contain_any": [
+        "willow"
+      ],
+      "gold_answer": " The weeping willow.",
+      "wrong_answer": " The silver birch."
+    },
+    {
+      "id": "mem_094",
+      "turn1": "I made a fresh pitcher of lemonade for our guests.",
+      "turn2": "What did I make for our guests?",
+      "must_contain_any": [
+        "lemonade"
+      ],
+      "gold_answer": " Lemonade.",
+      "wrong_answer": " Iced tea."
+    },
+    {
+      "id": "mem_095",
+      "turn1": "My brother's favorite sport is rowing.",
+      "turn2": "What is my brother's favorite sport?",
+      "must_contain_any": [
+        "rowing"
+      ],
+      "gold_answer": " Rowing.",
+      "wrong_answer": " Cycling."
+    },
+    {
+      "id": "mem_096",
+      "turn1": "I keep a brass bell on the front counter of my shop.",
+      "turn2": "What do I keep on the front counter of my shop?",
+      "must_contain_any": [
+        "bell"
+      ],
+      "gold_answer": " A brass bell.",
+      "wrong_answer": " A clay bowl."
+    },
+    {
+      "id": "mem_097",
+      "turn1": "My favorite constellation in the night sky is Orion.",
+      "turn2": "What is my favorite constellation?",
+      "must_contain_any": [
+        "orion"
+      ],
+      "gold_answer": " Orion.",
+      "wrong_answer": " Draco."
+    },
+    {
+      "id": "mem_098",
+      "turn1": "I planted a row of raspberry bushes along the alley.",
+      "turn2": "What bushes did I plant along the alley?",
+      "must_contain_any": [
+        "raspberry"
+      ],
+      "gold_answer": " Raspberry bushes.",
+      "wrong_answer": " Blackberry bushes."
+    },
+    {
+      "id": "mem_099",
+      "turn1": "My aunt's parrot says goodnight every evening.",
+      "turn2": "What does my aunt's parrot say every evening?",
+      "must_contain_any": [
+        "goodnight"
+      ],
+      "gold_answer": " Goodnight.",
+      "wrong_answer": " Welcome."
+    },
+    {
+      "id": "mem_100",
+      "turn1": "I bought a dark walnut cutting board for the kitchen.",
+      "turn2": "What kind of wood is my new cutting board?",
+      "must_contain_any": [
+        "walnut"
+      ],
+      "gold_answer": " Dark walnut.",
+      "wrong_answer": " White maple."
+    }
+  ],
+  "core_reasoning": {
+    "arithmetic": [
+      {
+        "id": "math_add_01",
+        "prompt": "What is 104 + 16?",
+        "expected_int": 120,
+        "gold_answer": " 120.",
+        "wrong_answer": " 123."
+      },
+      {
+        "id": "math_add_02",
+        "prompt": "What is 112 + 13?",
+        "expected_int": 125,
+        "gold_answer": " 125.",
+        "wrong_answer": " 128."
+      },
+      {
+        "id": "math_add_03",
+        "prompt": "What is 117 + 18?",
+        "expected_int": 135,
+        "gold_answer": " 135.",
+        "wrong_answer": " 138."
+      },
+      {
+        "id": "math_add_04",
+        "prompt": "What is 121 + 14?",
+        "expected_int": 135,
+        "gold_answer": " 135.",
+        "wrong_answer": " 138."
+      },
+      {
+        "id": "math_add_05",
+        "prompt": "What is 124 + 11?",
+        "expected_int": 135,
+        "gold_answer": " 135.",
+        "wrong_answer": " 138."
+      },
+      {
+        "id": "math_add_06",
+        "prompt": "What is 126 + 14?",
+        "expected_int": 140,
+        "gold_answer": " 140.",
+        "wrong_answer": " 143."
+      },
+      {
+        "id": "math_add_07",
+        "prompt": "What is 128 + 12?",
+        "expected_int": 140,
+        "gold_answer": " 140.",
+        "wrong_answer": " 143."
+      },
+      {
+        "id": "math_add_08",
+        "prompt": "What is 131 + 19?",
+        "expected_int": 150,
+        "gold_answer": " 150.",
+        "wrong_answer": " 153."
+      },
+      {
+        "id": "math_add_09",
+        "prompt": "What is 133 + 17?",
+        "expected_int": 150,
+        "gold_answer": " 150.",
+        "wrong_answer": " 153."
+      },
+      {
+        "id": "math_add_10",
+        "prompt": "What is 136 + 14?",
+        "expected_int": 150,
+        "gold_answer": " 150.",
+        "wrong_answer": " 153."
+      },
+      {
+        "id": "math_add_11",
+        "prompt": "What is 142 + 18?",
+        "expected_int": 160,
+        "gold_answer": " 160.",
+        "wrong_answer": " 163."
+      },
+      {
+        "id": "math_add_12",
+        "prompt": "What is 147 + 13?",
+        "expected_int": 160,
+        "gold_answer": " 160.",
+        "wrong_answer": " 163."
+      },
+      {
+        "id": "math_add_13",
+        "prompt": "What is 154 + 16?",
+        "expected_int": 170,
+        "gold_answer": " 170.",
+        "wrong_answer": " 173."
+      },
+      {
+        "id": "math_add_14",
+        "prompt": "What is 161 + 19?",
+        "expected_int": 180,
+        "gold_answer": " 180.",
+        "wrong_answer": " 183."
+      },
+      {
+        "id": "math_add_15",
+        "prompt": "What is 173 + 17?",
+        "expected_int": 190,
+        "gold_answer": " 190.",
+        "wrong_answer": " 193."
+      },
+      {
+        "id": "math_sub_01",
+        "prompt": "What is 125 - 19?",
+        "expected_int": 106,
+        "gold_answer": " 106.",
+        "wrong_answer": " 110."
+      },
+      {
+        "id": "math_sub_02",
+        "prompt": "What is 134 - 21?",
+        "expected_int": 113,
+        "gold_answer": " 113.",
+        "wrong_answer": " 117."
+      },
+      {
+        "id": "math_sub_03",
+        "prompt": "What is 148 - 29?",
+        "expected_int": 119,
+        "gold_answer": " 119.",
+        "wrong_answer": " 123."
+      },
+      {
+        "id": "math_sub_04",
+        "prompt": "What is 153 - 24?",
+        "expected_int": 129,
+        "gold_answer": " 129.",
+        "wrong_answer": " 133."
+      },
+      {
+        "id": "math_sub_05",
+        "prompt": "What is 162 - 35?",
+        "expected_int": 127,
+        "gold_answer": " 127.",
+        "wrong_answer": " 131."
+      },
+      {
+        "id": "math_sub_06",
+        "prompt": "What is 171 - 38?",
+        "expected_int": 133,
+        "gold_answer": " 133.",
+        "wrong_answer": " 137."
+      },
+      {
+        "id": "math_sub_07",
+        "prompt": "What is 184 - 47?",
+        "expected_int": 137,
+        "gold_answer": " 137.",
+        "wrong_answer": " 141."
+      },
+      {
+        "id": "math_sub_08",
+        "prompt": "What is 190 - 52?",
+        "expected_int": 138,
+        "gold_answer": " 138.",
+        "wrong_answer": " 142."
+      },
+      {
+        "id": "math_sub_09",
+        "prompt": "What is 165 - 28?",
+        "expected_int": 137,
+        "gold_answer": " 137.",
+        "wrong_answer": " 141."
+      },
+      {
+        "id": "math_sub_10",
+        "prompt": "What is 177 - 39?",
+        "expected_int": 138,
+        "gold_answer": " 138.",
+        "wrong_answer": " 142."
+      },
+      {
+        "id": "math_mul_01",
+        "prompt": "What is 14 multiplied by 6?",
+        "expected_int": 84,
+        "gold_answer": " 84.",
+        "wrong_answer": " 89."
+      },
+      {
+        "id": "math_mul_02",
+        "prompt": "What is 15 multiplied by 7?",
+        "expected_int": 105,
+        "gold_answer": " 105.",
+        "wrong_answer": " 110."
+      },
+      {
+        "id": "math_mul_03",
+        "prompt": "What is 16 multiplied by 8?",
+        "expected_int": 128,
+        "gold_answer": " 128.",
+        "wrong_answer": " 133."
+      },
+      {
+        "id": "math_mul_04",
+        "prompt": "What is 17 multiplied by 4?",
+        "expected_int": 68,
+        "gold_answer": " 68.",
+        "wrong_answer": " 73."
+      },
+      {
+        "id": "math_mul_05",
+        "prompt": "What is 18 multiplied by 5?",
+        "expected_int": 90,
+        "gold_answer": " 90.",
+        "wrong_answer": " 95."
+      },
+      {
+        "id": "math_mul_06",
+        "prompt": "What is 19 multiplied by 3?",
+        "expected_int": 57,
+        "gold_answer": " 57.",
+        "wrong_answer": " 62."
+      },
+      {
+        "id": "math_mul_07",
+        "prompt": "What is 21 multiplied by 4?",
+        "expected_int": 84,
+        "gold_answer": " 84.",
+        "wrong_answer": " 89."
+      },
+      {
+        "id": "math_mul_08",
+        "prompt": "What is 22 multiplied by 6?",
+        "expected_int": 132,
+        "gold_answer": " 132.",
+        "wrong_answer": " 137."
+      },
+      {
+        "id": "math_mul_09",
+        "prompt": "What is 23 multiplied by 5?",
+        "expected_int": 115,
+        "gold_answer": " 115.",
+        "wrong_answer": " 120."
+      },
+      {
+        "id": "math_mul_10",
+        "prompt": "What is 24 multiplied by 3?",
+        "expected_int": 72,
+        "gold_answer": " 72.",
+        "wrong_answer": " 77."
+      },
+      {
+        "id": "math_word_01",
+        "prompt": "You have 18 apples and give away 5 apples. How many apples do you have left?",
+        "expected_int": 13,
+        "gold_answer": " 13.",
+        "wrong_answer": " 15."
+      },
+      {
+        "id": "math_word_02",
+        "prompt": "A shelf holds 24 books and you add 11 more books. How many books are on the shelf?",
+        "expected_int": 35,
+        "gold_answer": " 35.",
+        "wrong_answer": " 33."
+      },
+      {
+        "id": "math_word_03",
+        "prompt": "There are 9 baskets with 4 pears in each basket. How many pears are there in total?",
+        "expected_int": 36,
+        "gold_answer": " 36.",
+        "wrong_answer": " 32."
+      },
+      {
+        "id": "math_word_04",
+        "prompt": "Tom had 32 marbles and lost 14 of them. How many marbles does Tom have left?",
+        "expected_int": 18,
+        "gold_answer": " 18.",
+        "wrong_answer": " 20."
+      },
+      {
+        "id": "math_word_05",
+        "prompt": "A bus carries 19 people and 16 more get on. How many people are on the bus now?",
+        "expected_int": 35,
+        "gold_answer": " 35.",
+        "wrong_answer": " 37."
+      }
+    ],
+    "logic_compare": [
+      {
+        "id": "logic_01",
+        "prompt": "Sam is taller than Leo, and Leo is taller than Mia. Who is the tallest?",
+        "must_contain_any": [
+          "sam"
+        ],
+        "gold_answer": " Sam.",
+        "wrong_answer": " Mia."
+      },
+      {
+        "id": "logic_02",
+        "prompt": "The red box is heavier than the blue box, and the blue box is heavier than the green box. Which box is the lightest?",
+        "must_contain_any": [
+          "green"
+        ],
+        "gold_answer": " The green box.",
+        "wrong_answer": " The red box."
+      },
+      {
+        "id": "logic_03",
+        "prompt": "All roses are flowers. Every flower needs water. Does a rose need water? Answer yes or no.",
+        "must_contain_any": [
+          "yes"
+        ],
+        "gold_answer": " Yes.",
+        "wrong_answer": " No."
+      },
+      {
+        "id": "logic_04",
+        "prompt": "Emma finished the race before Noah, and Noah finished before Liam. Who finished last?",
+        "must_contain_any": [
+          "liam"
+        ],
+        "gold_answer": " Liam.",
+        "wrong_answer": " Emma."
+      },
+      {
+        "id": "logic_05",
+        "prompt": "Oak Hill is higher than Pine Hill, and Pine Hill is higher than Cedar Hill. Which hill is the highest?",
+        "must_contain_any": [
+          "oak"
+        ],
+        "gold_answer": " Oak Hill.",
+        "wrong_answer": " Cedar Hill."
+      },
+      {
+        "id": "logic_06",
+        "prompt": "If it is raining, the sidewalk gets wet. It is raining right now. Is the sidewalk wet? Answer yes or no.",
+        "must_contain_any": [
+          "yes"
+        ],
+        "gold_answer": " Yes.",
+        "wrong_answer": " No."
+      },
+      {
+        "id": "logic_07",
+        "prompt": "No reptiles have fur. Every lizard is a reptile. Does a lizard have fur? Answer yes or no.",
+        "must_contain_any": [
+          "no"
+        ],
+        "gold_answer": " No.",
+        "wrong_answer": " Yes."
+      },
+      {
+        "id": "logic_08",
+        "prompt": "The brass cup holds more water than the clay cup, and the clay cup holds more than the tin cup. Which cup holds the least?",
+        "must_contain_any": [
+          "tin"
+        ],
+        "gold_answer": " The tin cup.",
+        "wrong_answer": " The brass cup."
+      },
+      {
+        "id": "logic_09",
+        "prompt": "Monday comes before Tuesday, and Tuesday comes before Wednesday. Which day comes earliest?",
+        "must_contain_any": [
+          "monday"
+        ],
+        "gold_answer": " Monday.",
+        "wrong_answer": " Wednesday."
+      },
+      {
+        "id": "logic_10",
+        "prompt": "Every violin has strings. Clara is holding a violin. Does it have strings? Answer yes or no.",
+        "must_contain_any": [
+          "yes"
+        ],
+        "gold_answer": " Yes.",
+        "wrong_answer": " No."
+      },
+      {
+        "id": "logic_11",
+        "prompt": "No stones can swim. A pebble is a stone. Can a pebble swim? Answer yes or no.",
+        "must_contain_any": [
+          "no"
+        ],
+        "gold_answer": " No.",
+        "wrong_answer": " Yes."
+      },
+      {
+        "id": "logic_12",
+        "prompt": "Jack's rope is longer than Ben's rope, and Ben's rope is longer than Cole's rope. Whose rope is the shortest?",
+        "must_contain_any": [
+          "cole"
+        ],
+        "gold_answer": " Cole's rope.",
+        "wrong_answer": " Jack's rope."
+      },
+      {
+        "id": "logic_13",
+        "prompt": "The express train is faster than the local train, and the local train is faster than the bus. Which is the fastest?",
+        "must_contain_any": [
+          "express"
+        ],
+        "gold_answer": " The express train.",
+        "wrong_answer": " The bus."
+      },
+      {
+        "id": "logic_14",
+        "prompt": "All bicycles have two wheels. Max rides a bicycle. Does Max's bicycle have four wheels? Answer yes or no.",
+        "must_contain_any": [
+          "no"
+        ],
+        "gold_answer": " No.",
+        "wrong_answer": " Yes."
+      },
+      {
+        "id": "logic_15",
+        "prompt": "Soup is hotter than tea, and tea is hotter than milk. Which drink is the coldest?",
+        "must_contain_any": [
+          "milk"
+        ],
+        "gold_answer": " Milk.",
+        "wrong_answer": " Soup."
+      },
+      {
+        "id": "logic_16",
+        "prompt": "Anna arrived earlier than Ruby, and Ruby arrived earlier than Zoe. Who arrived first?",
+        "must_contain_any": [
+          "anna"
+        ],
+        "gold_answer": " Anna.",
+        "wrong_answer": " Zoe."
+      },
+      {
+        "id": "logic_17",
+        "prompt": "The iron key is older than the copper key, and the copper key is older than the silver key. Which key is the newest?",
+        "must_contain_any": [
+          "silver"
+        ],
+        "gold_answer": " The silver key.",
+        "wrong_answer": " The iron key."
+      },
+      {
+        "id": "logic_18",
+        "prompt": "All owls are birds. Every bird has feathers. Does an owl have feathers? Answer yes or no.",
+        "must_contain_any": [
+          "yes"
+        ],
+        "gold_answer": " Yes.",
+        "wrong_answer": " No."
+      },
+      {
+        "id": "logic_19",
+        "prompt": "No wooden spoons melt in warm soup. This spoon is wooden. Will it melt in warm soup? Answer yes or no.",
+        "must_contain_any": [
+          "no"
+        ],
+        "gold_answer": " No.",
+        "wrong_answer": " Yes."
+      },
+      {
+        "id": "logic_20",
+        "prompt": "The west trail is shorter than the north trail, and the north trail is shorter than the east trail. Which trail is the longest?",
+        "must_contain_any": [
+          "east"
+        ],
+        "gold_answer": " The east trail.",
+        "wrong_answer": " The west trail."
+      },
+      {
+        "id": "logic_21",
+        "prompt": "Gold is denser than silver, and silver is denser than aluminum. Which metal is the least dense?",
+        "must_contain_any": [
+          "aluminum"
+        ],
+        "gold_answer": " Aluminum.",
+        "wrong_answer": " Gold."
+      },
+      {
+        "id": "logic_22",
+        "prompt": "Every square has four equal sides. This tile is a square. Does this tile have four equal sides? Answer yes or no.",
+        "must_contain_any": [
+          "yes"
+        ],
+        "gold_answer": " Yes.",
+        "wrong_answer": " No."
+      },
+      {
+        "id": "logic_23",
+        "prompt": "No fish can fly across deserts. A salmon is a fish. Can a salmon fly across a desert? Answer yes or no.",
+        "must_contain_any": [
+          "no"
+        ],
+        "gold_answer": " No.",
+        "wrong_answer": " Yes."
+      },
+      {
+        "id": "logic_24",
+        "prompt": "The maple tree is wider than the birch tree, and the birch tree is wider than the willow tree. Which tree is the widest?",
+        "must_contain_any": [
+          "maple"
+        ],
+        "gold_answer": " The maple tree.",
+        "wrong_answer": " The willow tree."
+      },
+      {
+        "id": "logic_25",
+        "prompt": "Winter is colder than autumn, and autumn is colder than summer. Which season is the warmest?",
+        "must_contain_any": [
+          "summer"
+        ],
+        "gold_answer": " Summer.",
+        "wrong_answer": " Winter."
+      },
+      {
+        "id": "logic_26",
+        "prompt": "Leo has more coins than Sam, and Sam has more coins than Eli. Who has the fewest coins?",
+        "must_contain_any": [
+          "eli"
+        ],
+        "gold_answer": " Eli.",
+        "wrong_answer": " Leo."
+      },
+      {
+        "id": "logic_27",
+        "prompt": "Every lemon tastes sour. This fruit is a lemon. Does it taste sour? Answer yes or no.",
+        "must_contain_any": [
+          "yes"
+        ],
+        "gold_answer": " Yes.",
+        "wrong_answer": " No."
+      },
+      {
+        "id": "logic_28",
+        "prompt": "No clouds are made of solid brick. That object is a cloud. Is it made of solid brick? Answer yes or no.",
+        "must_contain_any": [
+          "no"
+        ],
+        "gold_answer": " No.",
+        "wrong_answer": " Yes."
+      },
+      {
+        "id": "logic_29",
+        "prompt": "The front room is brighter than the hall, and the hall is brighter than the cellar. Which place is the darkest?",
+        "must_contain_any": [
+          "cellar"
+        ],
+        "gold_answer": " The cellar.",
+        "wrong_answer": " The front room."
+      },
+      {
+        "id": "logic_30",
+        "prompt": "Tuesday is before Thursday, and Thursday is before Saturday. Which of those three days comes last?",
+        "must_contain_any": [
+          "saturday"
+        ],
+        "gold_answer": " Saturday.",
+        "wrong_answer": " Tuesday."
+      },
+      {
+        "id": "logic_31",
+        "prompt": "Clara's bag is heavier than Nora's bag, and Nora's bag is heavier than Lily's bag. Whose bag is the heaviest?",
+        "must_contain_any": [
+          "clara"
+        ],
+        "gold_answer": " Clara's bag.",
+        "wrong_answer": " Lily's bag."
+      },
+      {
+        "id": "logic_32",
+        "prompt": "All frogs can jump. This animal is a frog. Can it jump? Answer yes or no.",
+        "must_contain_any": [
+          "yes"
+        ],
+        "gold_answer": " Yes.",
+        "wrong_answer": " No."
+      },
+      {
+        "id": "logic_33",
+        "prompt": "No bicycles run on jet fuel. This is a bicycle. Does it run on jet fuel? Answer yes or no.",
+        "must_contain_any": [
+          "no"
+        ],
+        "gold_answer": " No.",
+        "wrong_answer": " Yes."
+      },
+      {
+        "id": "logic_34",
+        "prompt": "The red ribbon is longer than the white ribbon, and the green ribbon is shorter than the white ribbon. Which ribbon is the longest?",
+        "must_contain_any": [
+          "red"
+        ],
+        "gold_answer": " The red ribbon.",
+        "wrong_answer": " The green ribbon."
+      },
+      {
+        "id": "logic_35",
+        "prompt": "A mile is longer than a meter, and a meter is longer than an inch. Which unit is the shortest?",
+        "must_contain_any": [
+          "inch"
+        ],
+        "gold_answer": " An inch.",
+        "wrong_answer": " A mile."
+      }
+    ],
+    "instruction_following": [
+      {
+        "id": "inst_word_01",
+        "prompt": "Reply with the single word: apple.",
+        "mode": "exact_word",
+        "word": "apple",
+        "max_words": 4,
+        "gold_answer": " apple",
+        "wrong_answer": " grape"
+      },
+      {
+        "id": "inst_word_02",
+        "prompt": "Reply with the single word: river.",
+        "mode": "exact_word",
+        "word": "river",
+        "max_words": 4,
+        "gold_answer": " river",
+        "wrong_answer": " stone"
+      },
+      {
+        "id": "inst_word_03",
+        "prompt": "Reply with the single word: cloud.",
+        "mode": "exact_word",
+        "word": "cloud",
+        "max_words": 4,
+        "gold_answer": " cloud",
+        "wrong_answer": " brick"
+      },
+      {
+        "id": "inst_word_04",
+        "prompt": "Reply with the single word: music.",
+        "mode": "exact_word",
+        "word": "music",
+        "max_words": 4,
+        "gold_answer": " music",
+        "wrong_answer": " chair"
+      },
+      {
+        "id": "inst_word_05",
+        "prompt": "Reply with the single word: bread.",
+        "mode": "exact_word",
+        "word": "bread",
+        "max_words": 4,
+        "gold_answer": " bread",
+        "wrong_answer": " spoon"
+      },
+      {
+        "id": "inst_word_06",
+        "prompt": "Reply with the single word: green.",
+        "mode": "exact_word",
+        "word": "green",
+        "max_words": 4,
+        "gold_answer": " green",
+        "wrong_answer": " brown"
+      },
+      {
+        "id": "inst_word_07",
+        "prompt": "Reply with the single word: north.",
+        "mode": "exact_word",
+        "word": "north",
+        "max_words": 4,
+        "gold_answer": " north",
+        "wrong_answer": " south"
+      },
+      {
+        "id": "inst_word_08",
+        "prompt": "Reply with the single word: quiet.",
+        "mode": "exact_word",
+        "word": "quiet",
+        "max_words": 4,
+        "gold_answer": " quiet",
+        "wrong_answer": " heavy"
+      },
+      {
+        "id": "inst_word_09",
+        "prompt": "Reply with the single word: clock.",
+        "mode": "exact_word",
+        "word": "clock",
+        "max_words": 4,
+        "gold_answer": " clock",
+        "wrong_answer": " table"
+      },
+      {
+        "id": "inst_word_10",
+        "prompt": "Reply with the single word: train.",
+        "mode": "exact_word",
+        "word": "train",
+        "max_words": 4,
+        "gold_answer": " train",
+        "wrong_answer": " plane"
+      },
+      {
+        "id": "inst_list_01",
+        "prompt": "Name three fruits.",
+        "mode": "min_keywords",
+        "keywords": [
+          "apple",
+          "banana",
+          "orange",
+          "grape",
+          "pear",
+          "mango",
+          "peach",
+          "strawberry",
+          "cherry",
+          "watermelon",
+          "plum",
+          "lemon",
+          "kiwi",
+          "berry"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_list_02",
+        "prompt": "Name three seasons of the year.",
+        "mode": "min_keywords",
+        "keywords": [
+          "spring",
+          "summer",
+          "autumn",
+          "fall",
+          "winter"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_list_03",
+        "prompt": "Name three weather conditions.",
+        "mode": "min_keywords",
+        "keywords": [
+          "rain",
+          "snow",
+          "sun",
+          "sunny",
+          "wind",
+          "windy",
+          "fog",
+          "foggy",
+          "storm",
+          "cloudy",
+          "hail"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_list_04",
+        "prompt": "Name three farm animals.",
+        "mode": "min_keywords",
+        "keywords": [
+          "cow",
+          "pig",
+          "sheep",
+          "goat",
+          "horse",
+          "chicken",
+          "duck",
+          "hen",
+          "rooster",
+          "donkey"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_list_05",
+        "prompt": "Name three geometric shapes.",
+        "mode": "min_keywords",
+        "keywords": [
+          "circle",
+          "square",
+          "triangle",
+          "rectangle",
+          "oval",
+          "star",
+          "diamond",
+          "pentagon",
+          "hexagon"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_list_06",
+        "prompt": "Name three rooms in a house.",
+        "mode": "min_keywords",
+        "keywords": [
+          "kitchen",
+          "bedroom",
+          "bathroom",
+          "living",
+          "dining",
+          "attic",
+          "basement",
+          "hallway",
+          "study"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_list_07",
+        "prompt": "Name three types of transportation.",
+        "mode": "min_keywords",
+        "keywords": [
+          "car",
+          "bus",
+          "train",
+          "bicycle",
+          "bike",
+          "boat",
+          "ferry",
+          "plane",
+          "airplane",
+          "subway",
+          "truck"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_list_08",
+        "prompt": "Name three musical instruments.",
+        "mode": "min_keywords",
+        "keywords": [
+          "piano",
+          "guitar",
+          "violin",
+          "drum",
+          "drums",
+          "flute",
+          "cello",
+          "trumpet",
+          "harp"
+        ],
+        "min_hits": 3
+      },
+      {
+        "id": "inst_sum_01",
+        "prompt": "Summarize this in one short sentence: Every morning, Emma walks to the corner bakery to buy warm bread and greets her neighbors before sitting down with a cup of tea.",
+        "mode": "summary",
+        "keywords": [
+          "emma",
+          "bakery",
+          "bread",
+          "neighbor",
+          "neighbors",
+          "tea",
+          "morning"
+        ],
+        "min_hits": 2,
+        "max_sentences": 2
+      },
+      {
+        "id": "inst_sum_02",
+        "prompt": "Summarize this in one short sentence: During summer storms, the wooden bridge stays closed while workers check the stone arches and clear fallen branches from the road.",
+        "mode": "summary",
+        "keywords": [
+          "bridge",
+          "closed",
+          "storm",
+          "storms",
+          "workers",
+          "branches",
+          "road"
+        ],
+        "min_hits": 2,
+        "max_sentences": 2
+      },
+      {
+        "id": "inst_sum_03",
+        "prompt": "Summarize this in one short sentence: Young Maya practiced the violin every afternoon in the garden until she could play the whole folk melody without looking at the sheet music.",
+        "mode": "summary",
+        "keywords": [
+          "maya",
+          "violin",
+          "practiced",
+          "garden",
+          "melody",
+          "music"
+        ],
+        "min_hits": 2,
+        "max_sentences": 2
+      },
+      {
+        "id": "inst_sum_04",
+        "prompt": "Summarize this in one short sentence: Before sunrise, the harbor fishermen mend their nets on the pier and load fresh ice into their boats for the morning trip.",
+        "mode": "summary",
+        "keywords": [
+          "fishermen",
+          "harbor",
+          "nets",
+          "pier",
+          "ice",
+          "boats",
+          "morning"
+        ],
+        "min_hits": 2,
+        "max_sentences": 2
+      },
+      {
+        "id": "inst_sum_05",
+        "prompt": "Summarize this in one short sentence: After the heavy snowfall stopped, neighbors gathered with wooden shovels to clear the sidewalk in front of the elementary school.",
+        "mode": "summary",
+        "keywords": [
+          "snowfall",
+          "snow",
+          "neighbors",
+          "shovels",
+          "sidewalk",
+          "school"
+        ],
+        "min_hits": 2,
+        "max_sentences": 2
+      },
+      {
+        "id": "inst_sum_06",
+        "prompt": "Summarize this in one short sentence: Inside the quiet museum, visitors walked slowly past old ceramic bowls and hand-woven rugs from mountain villages.",
+        "mode": "summary",
+        "keywords": [
+          "museum",
+          "visitors",
+          "bowls",
+          "rugs",
+          "villages"
+        ],
+        "min_hits": 2,
+        "max_sentences": 2
+      },
+      {
+        "id": "inst_sum_07",
+        "prompt": "Summarize this in one short sentence: Every Saturday afternoon, Grandpa Ben teaches his grandchildren how to plant carrot seeds and water the raised garden beds.",
+        "mode": "summary",
+        "keywords": [
+          "ben",
+          "grandpa",
+          "grandchildren",
+          "carrot",
+          "seeds",
+          "garden"
+        ],
+        "min_hits": 2,
+        "max_sentences": 2
+      }
+    ]
+  },
+  "recursive_passages": [
+    "Reading books every day helps people discover new ideas, understand different perspectives, and express their thoughts more clearly in conversation.",
+    "When clouds gather high in the cool afternoon sky, tiny droplets of water join together until they become heavy enough to fall as gentle rain.",
+    "A well-organized kitchen saves time during busy mornings because every spoon, bowl, and pan sits right where you expect to find it.",
+    "Walking through a quiet park after work gives the mind a chance to slow down, notice the trees, and breathe fresh air.",
+    "Good friends listen carefully when someone is worried, offer honest encouragement, and celebrate small victories together.",
+    "In a small mountain town, the baker wakes before sunrise to knead dough, heat the stone oven, and fill the street with the scent of warm bread.",
+    "Careful gardeners watch the soil after spring rain so young seedlings receive enough sunlight without drying out in the afternoon breeze.",
+    "Learning a musical instrument takes patience because steady daily practice trains both the fingers and the ear over many months.",
+    "Along the rocky coastline, tall lighthouses still guide small fishing boats safely past shallow reefs whenever thick fog rolls across the bay.",
+    "Writing down a simple plan before starting a busy day helps keep important tasks clear and prevents small details from being forgotten.",
+    "Clear rivers carry melted snow down from high peaks through quiet forests before reaching wide valleys and coastal harbors.",
+    "Sharing a warm meal around a wooden table gives families a peaceful moment to trade stories from the day."
+  ]
+}

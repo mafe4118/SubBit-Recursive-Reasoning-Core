@@ -1,0 +1,15 @@
+[project]
+name = "littlebit-recursive-llm"
+version = "0.1.0"
+description = "Tiny natively recursive LittleBit LLM with inter-loop anti-drift checks"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch-directml",
+    "numpy",
+    "tokenizers>=0.19,<1.0",
+    "datasets",
+    "pytest",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]

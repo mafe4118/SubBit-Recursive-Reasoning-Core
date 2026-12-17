@@ -1,0 +1,908 @@
+"""Streaming pretraining and SQuAD + SmolTalk + Tool/Search SFT data pipeline for Kaggle T4 x2."""
+
+from __future__ import annotations
+
+import json
+import random
+import re
+import time
+from pathlib import Path
+from typing import Iterator
+
+import numpy as np
+import torch
+from torch.utils.data import IterableDataset
+
+from .chat_data import (
+    CORE_CHAT_EXAMPLES,
+    _encode_chat_turns,
+    _encode_grounded_pair,
+)
+
+CORE_MULTI_TURN_EXAMPLES: list[list[tuple[str, str]]] = [
+    [
+        ("hello", "Hello! How can I help you today?"),
+        ("who are you", "I am LittleBit, a tiny recursive language model trained from scratch."),
+    ],
+    [
+        ("hello", "Hello! How can I help you today?"),
+        ("what can you do", "I can chat with you, answer questions from context, and search when needed."),
+    ],
+    [
+        ("how are you", "I am doing great, thanks for asking! How are you?"),
+        ("i am good", "Glad to hear that! What would you like to talk about?"),
+    ],
+]
+from .tokenizer import (
+    SEARCH_END,
+    SEARCH_START,
+    TOOL_SPECIAL_TOKENS,
+    SimpleTokenizer,
+    train_bpe_tokenizer,
+)
+
+TOOL_SEARCH_EXAMPLES: list[tuple[str, str, str | None, str | None]] = [
+    ("What is the population of Tokyo?", "population of Tokyo", "Tokyo has a population of about 14 million people in the city proper.", "Tokyo has a population of about 14 million people in the city proper."),
+    ("Who won the 2024 World Series?", "2024 World Series winner", "The Los Angeles Dodgers won the 2024 World Series.", "The Los Angeles Dodgers won the 2024 World Series."),
+    ("What is the current price of gold?", "current price of gold", None, None),
+    ("How tall is Mount Everest?", "height of Mount Everest", "Mount Everest is 8,848.86 meters tall.", "Mount Everest is 8,848.86 meters tall."),
+    ("Who is the current Prime Minister of Japan?", "current Prime Minister of Japan", None, None),
+    ("What is the weather in Paris today?", "weather in Paris today", None, None),
+    ("When was the Python programming language released?", "Python programming language release date", "Python was first released in 1991 by Guido van Rossum.", "Python was first released in 1991 by Guido van Rossum."),
+    ("What is the distance from Earth to Mars?", "distance from Earth to Mars", "The distance from Earth to Mars varies from about 54.6 million km to 401 million km.", "The distance between Earth and Mars ranges from about 54.6 million km to 401 million km."),
+    ("What are the latest news headlines?", "latest news headlines", None, None),
+    ("How many people live in Brazil?", "population of Brazil", "Brazil has a population of over 215 million people.", "Brazil has a population of over 215 million people."),
+]
+
+
+def train_v8_tokenizer_and_val(
+    out_dir: Path,
+    vocab_size: int = 8192,
+    val_tokens_target: int = 500_000,
+    seed: int = 42,
+) -> dict[str, Path]:
+    """Train 8,192-vocab BPE tokenizer (with tool/context tokens) and build 500k val shard."""
+    from datasets import load_dataset
+
+    out_dir = Path(out_dir)
+    tok_path = out_dir / "tokenizer.json"
+    val_npy = out_dir / "val_tokens.npy"
+    if tok_path.exists() and val_npy.exists():
+        return {"tokenizer": tok_path, "val_tokens": val_npy}
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    edu_docs: list[str] = []
+    wiki_docs: list[str] = []
+    smol_docs: list[str] = []
+
+    ds_edu = load_dataset("HuggingFaceFW/fineweb-edu", "sample-10BT", split="train", streaming=True)
+    for i, row in enumerate(ds_edu):
+        if i >= 6000:
+            break
+        txt = (row.get("text") or "").strip()
+        if len(txt) >= 120:
+            edu_docs.append(txt[:2000])
+
+    ds_wiki = load_dataset("wikimedia/wikipedia", "20231101.simple", split="train", streaming=True)
+    for i, row in enumerate(ds_wiki):
+        if i >= 6000:
+            break
+        txt = (row.get("text") or "").strip()
+        if len(txt) >= 120:
+            wiki_docs.append(txt[:2000])
+
+    ds_smol = load_dataset("HuggingFaceTB/smoltalk", "everyday-conversations", split="train", streaming=True)
+    for i, row in enumerate(ds_smol):
+        if i >= 2000:
+            break
+        msgs = row.get("messages") or []
+        parts = []
+        for m in msgs:
+            role = "User" if m.get("role") == "user" else "Assistant"
+            c = (m.get("content") or "").strip()
+            if c:
+                parts.append(f"{role}: {c}")
+        if parts:
+            smol_docs.append("\n".join(parts))
+
+    corpus_txt = out_dir / "tokenizer_corpus.txt"
+    corpus_txt.write_text("\n\n".join(edu_docs + wiki_docs + smol_docs * 2), encoding="utf-8")
+    if not tok_path.exists():
+        train_bpe_tokenizer(
+            corpus_txt,
+            tok_path,
+            vocab_size=vocab_size,
+            extra_special_tokens=TOOL_SPECIAL_TOKENS,
+        )
+    tok = SimpleTokenizer.from_file(tok_path)
+
+    # Deterministic held-out validation shard (~500k tokens)
+    rng = random.Random(seed + 999)
+    val_pool = edu_docs[-800:] + wiki_docs[-800:] + smol_docs[-400:]
+    rng.shuffle(val_pool)
+    val_ids: list[int] = []
+    for doc in val_pool:
+        val_ids.append(tok.bos_id)
+        val_ids.extend(tok.encode(doc, add_bos=False, add_eos=False))
+        val_ids.append(tok.eos_id)
+        if len(val_ids) >= val_tokens_target:
+            break
+    np.save(val_npy, np.asarray(val_ids[:val_tokens_target], dtype=np.uint16))
+    return {"tokenizer": tok_path, "val_tokens": val_npy}
+
+
+class StreamingPackedPretrainDataset(IterableDataset):
+    """DDP-sharded streaming dataset packing FineWeb-Edu (70%), SimpleWiki (20%), SmolTalk (10%)."""
+
+    def __init__(
+        self,
+        tok_path: Path,
+        seq_len: int = 512,
+        rank: int = 0,
+        world_size: int = 1,
+        skip_docs: int = 0,
+        synthetic_only: bool = False,
+        stream_seed: int | None = None,
+        max_stream_retries: int = 8,
+        retry_backoff_sec: float = 1.0,
+    ) -> None:
+        super().__init__()
+        self.tok = SimpleTokenizer.from_file(tok_path)
+        self.seq_len = seq_len
+        self.rank = rank
+        self.world_size = world_size
+        self.skip_docs = skip_docs
+        self.synthetic_only = synthetic_only
+        self.stream_seed = stream_seed
+        self.max_stream_retries = max_stream_retries
+        self.retry_backoff_sec = retry_backoff_sec
+        self.docs_seen = 0
+
+    def _open_stream(self, name: str, config: str | None, cycle: int):
+        from datasets import load_dataset
+
+        if config is None:
+            ds = load_dataset(name, split="train", streaming=True)
+        else:
+            ds = load_dataset(name, config, split="train", streaming=True)
+        if self.stream_seed is not None:
+            ds = ds.shuffle(seed=self.stream_seed + cycle, buffer_size=500)
+        return iter(ds)
+
+    def _iter_documents(self) -> Iterator[str]:
+        if self.synthetic_only:
+            sample = "Once upon a time, a tiny robot read a book about science and math in the library. "
+            for _ in range(10000):
+                yield sample * 4
+            return
+
+        edu_cycle, wiki_cycle, smol_cycle = 0, 0, 0
+        edu_it = self._open_stream("HuggingFaceFW/fineweb-edu", "sample-10BT", edu_cycle)
+        wiki_it = self._open_stream("wikimedia/wikipedia", "20231101.simple", wiki_cycle)
+        smol_it = self._open_stream("HuggingFaceTB/smoltalk", "everyday-conversations", smol_cycle)
+        err_counts = {"edu": 0, "wiki": 0, "smol": 0}
+
+        def _reopen(src_name: str) -> None:
+            nonlocal edu_cycle, wiki_cycle, smol_cycle, edu_it, wiki_it, smol_it
+            if src_name == "wiki":
+                wiki_cycle += 1
+                wiki_it = self._open_stream("wikimedia/wikipedia", "20231101.simple", wiki_cycle)
+            elif src_name == "smol":
+                smol_cycle += 1
+                smol_it = self._open_stream("HuggingFaceTB/smoltalk", "everyday-conversations", smol_cycle)
+            else:
+                edu_cycle += 1
+                edu_it = self._open_stream("HuggingFaceFW/fineweb-edu", "sample-10BT", edu_cycle)
+
+        # 70% Edu, 20% SimpleWiki, 10% SmolTalk cycle of 10
+        schedule = ["edu"] * 7 + ["wiki"] * 2 + ["smol"]
+        idx = 0
+        while True:
+            src = schedule[idx % 10]
+            idx += 1
+            try:
+                if src == "edu":
+                    row = next(edu_it)
+                    txt = (row.get("text") or "").strip()
+                elif src == "wiki":
+                    row = next(wiki_it)
+                    txt = (row.get("text") or "").strip()
+                else:
+                    row = next(smol_it)
+                    msgs = row.get("messages") or []
+                    txt = "\n".join(
+                        f"{'User' if m.get('role') == 'user' else 'Assistant'}: {(m.get('content') or '').strip()}"
+                        for m in msgs
+                        if (m.get('content') or '').strip()
+                    )
+                err_counts[src] = 0
+            except StopIteration:
+                _reopen(src)
+                continue
+            except Exception as exc:
+                err_counts[src] += 1
+                if err_counts[src] > self.max_stream_retries:
+                    raise
+                delay = min(15.0, self.retry_backoff_sec * (2 ** (err_counts[src] - 1)))
+                print(
+                    f"[rank {self.rank}] Stream '{src}' transient error ({exc}); "
+                    f"reopening (retry {err_counts[src]}/{self.max_stream_retries}) in {delay:.1f}s"
+                )
+                if delay > 0:
+                    time.sleep(delay)
+                try:
+                    _reopen(src)
+                except Exception:
+                    pass
+                continue
+
+            if len(txt) >= 80:
+                yield txt[:4000]
+
+    def __iter__(self) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
+        buf: list[int] = []
+        need = self.seq_len + 1
+        for doc_idx, doc in enumerate(self._iter_documents()):
+            self.docs_seen = doc_idx + 1
+            if doc_idx < self.skip_docs:
+                continue
+            if (doc_idx % self.world_size) != self.rank:
+                continue
+            buf.append(self.tok.bos_id)
+            buf.extend(self.tok.encode(doc, add_bos=False, add_eos=False))
+            buf.append(self.tok.eos_id)
+
+            while len(buf) >= need:
+                chunk = buf[:need]
+                buf = buf[self.seq_len :]
+                x = torch.tensor(chunk[:-1], dtype=torch.long)
+                y = torch.tensor(chunk[1:], dtype=torch.long)
+                yield x, y
+
+
+_HELD_OUT_TOOL_ENTITIES: tuple[str, ...] = (
+    "nobel peace prize in 2023",
+    "population of canada",
+    "weather in berlin",
+    "ceo of apple",
+    "stock price of microsoft",
+)
+
+
+def build_diverse_search_examples(seed: int = 42) -> list[tuple[str, str]]:
+    """Generate ~450 diverse <|search|>...<|/search|> SFT pairs excluding held-out tool entities."""
+    places_pop = [
+        "London", "Paris", "New York City", "Seoul", "Mexico City", "Cairo",
+        "Sydney", "Toronto", "Madrid", "Rome", "Bangkok", "Jakarta", "Lagos",
+        "Mumbai", "Delhi", "Osaka", "Istanbul", "Nairobi", "Lima", "Bogota",
+        "Australia", "Germany", "France", "Spain", "Italy", "Poland", "Sweden",
+        "Norway", "Portugal", "Greece", "Thailand", "Vietnam", "Argentina", "Chile",
+        "Peru", "Kenya", "Morocco", "South Korea", "Indonesia", "Malaysia",
+    ]
+    cities_weather = [
+        "London", "Tokyo", "New York", "Madrid", "Rome", "Seoul", "Sydney",
+        "Toronto", "Chicago", "Miami", "Seattle", "Denver", "Boston", "Austin",
+        "Dublin", "Amsterdam", "Vienna", "Prague", "Lisbon", "Athens",
+        "Cairo", "Bangkok", "Singapore", "Manila", "Oslo", "Helsinki",
+    ]
+    companies_ceo = [
+        "Google", "Amazon", "Meta", "Tesla", "Nvidia", "Netflix", "Adobe",
+        "Intel", "AMD", "IBM", "Oracle", "Salesforce", "Spotify", "Uber",
+        "Airbnb", "Sony", "Samsung", "Toyota", "Nike", "Starbucks",
+    ]
+    tickers = [
+        "Tesla", "Nvidia", "Amazon", "Google", "Meta", "Netflix", "AMD",
+        "Intel", "Apple", "Coca-Cola", "Disney", "Boeing", "Ford", "Bitcoin",
+        "Ethereum", "silver", "crude oil", "copper", "platinum", "natural gas",
+    ]
+    countries_leader = [
+        "France", "Germany", "United Kingdom", "Italy", "Spain", "Brazil",
+        "India", "South Korea", "Australia", "Mexico", "Argentina", "Poland",
+        "Sweden", "Norway", "Greece", "Turkey", "Indonesia", "Thailand",
+    ]
+    distance_pairs = [
+        ("Earth", "the Moon"), ("Earth", "Jupiter"), ("Earth", "Venus"),
+        ("London", "Paris"), ("New York", "Los Angeles"), ("Tokyo", "Osaka"),
+        ("Sydney", "Melbourne"), ("Cairo", "Nairobi"), ("Madrid", "Lisbon"),
+        ("Rome", "Milan"), ("Seoul", "Busan"), ("Toronto", "Montreal"),
+    ]
+    releases = [
+        ("Java", "Java programming language"), ("Rust", "Rust programming language"),
+        ("Go", "Go programming language"), ("TypeScript", "TypeScript"),
+        ("Linux", "Linux kernel"), ("Git", "Git version control"),
+        ("Docker", "Docker"), ("Kubernetes", "Kubernetes"),
+        ("PyTorch", "PyTorch"), ("TensorFlow", "TensorFlow"),
+        ("the iPhone", "first iPhone"), ("Wikipedia", "Wikipedia"),
+        ("YouTube", "YouTube"), ("Minecraft", "Minecraft"),
+    ]
+    awards_and_events = [
+        ("Who won the Best Picture Oscar in 2024?", "2024 Oscar Best Picture winner"),
+        ("Who won the Nobel Prize in Physics in 2024?", "2024 Nobel Prize in Physics winner"),
+        ("Who won the Nobel Prize in Chemistry in 2024?", "2024 Nobel Prize in Chemistry winner"),
+        ("Who won the 2024 UEFA Champions League?", "2024 UEFA Champions League winner"),
+        ("Who won the Super Bowl in 2024?", "2024 Super Bowl winner"),
+        ("Who won the 2024 NBA Finals?", "2024 NBA Finals winner"),
+        ("Who won the Tour de France in 2024?", "2024 Tour de France winner"),
+        ("Who won Wimbledon men's singles in 2024?", "2024 Wimbledon men's singles winner"),
+        ("What is the latest score in the Premier League?", "latest Premier League standings"),
+        ("What are the current NBA standings?", "current NBA standings"),
+        ("What are the top technology news headlines today?", "latest technology news headlines"),
+        ("What are the latest space exploration updates?", "latest space exploration news"),
+        ("What is the current exchange rate from USD to EUR?", "current USD to EUR exchange rate"),
+        ("What is the current exchange rate from GBP to USD?", "current GBP to USD exchange rate"),
+        ("What time is it right now in Tokyo?", "current time in Tokyo"),
+        ("What time is it right now in New York?", "current time in New York"),
+    ]
+
+    pairs: list[tuple[str, str]] = []
+    pop_templates = [
+        ("What is the population of {p}?", "population of {p}"),
+        ("How many people live in {p}?", "population of {p}"),
+        ("What is the current population of {p}?", "current population of {p}"),
+    ]
+    for i, place in enumerate(places_pop):
+        for q_t, s_t in pop_templates:
+            if (i + len(q_t)) % 2 == 0 or len(pairs) < 120:
+                pairs.append((q_t.format(p=place), s_t.format(p=place)))
+
+    weather_templates = [
+        ("What is the weather in {c} today?", "weather in {c} today"),
+        ("What is the weather in {c} right now?", "current weather in {c}"),
+        ("Is it raining in {c} right now?", "current weather in {c}"),
+        ("What is the forecast for {c} tomorrow?", "weather forecast for {c} tomorrow"),
+    ]
+    for city in cities_weather:
+        for q_t, s_t in weather_templates:
+            pairs.append((q_t.format(c=city), s_t.format(c=city)))
+
+    for comp in companies_ceo:
+        pairs.append((f"Who is the current CEO of {comp}?", f"current CEO of {comp}"))
+        pairs.append((f"Who runs {comp} right now?", f"current CEO of {comp}"))
+
+    for asset in tickers:
+        pairs.append((f"What is the stock price of {asset} today?", f"current price of {asset}"))
+        pairs.append((f"What is the current price of {asset}?", f"current price of {asset}"))
+
+    for country in countries_leader:
+        pairs.append((f"Who is the current leader of {country}?", f"current leader of {country}"))
+
+    for a, b in distance_pairs:
+        pairs.append((f"What is the distance from {a} to {b}?", f"distance from {a} to {b}"))
+        pairs.append((f"How far is {a} from {b}?", f"distance from {a} to {b}"))
+
+    for name, qname in releases:
+        pairs.append((f"When was {name} released?", f"{qname} release date"))
+
+    games_and_media = [
+        ("Elden Ring", "Elden Ring reviews"), ("Baldur's Gate 3", "Baldur's Gate 3 reviews"),
+        ("Hollow Knight", "Hollow Knight reviews"), ("Stardew Valley", "Stardew Valley reviews"),
+        ("The Witcher 3", "The Witcher 3 reviews"), ("Cyberpunk 2077", "Cyberpunk 2077 reviews"),
+        ("Hades", "Hades game reviews"), ("Terraria", "Terraria reviews"),
+        ("Celeste", "Celeste game reviews"), ("Red Dead Redemption 2", "Red Dead Redemption 2 reviews"),
+        ("Dune Part Two", "Dune Part Two movie reviews"), ("Oppenheimer", "Oppenheimer movie reviews"),
+        ("Spider-Man Across the Spider-Verse", "Across the Spider-Verse reviews"),
+        ("Interstellar", "Interstellar movie reviews"), ("Spirited Away", "Spirited Away reviews"),
+        ("Subnautica", "Subnautica game reviews"), ("Factorio", "Factorio reviews"),
+        ("Portal 2", "Portal 2 reviews"), ("Skyrim", "Skyrim reviews"), ("Zelda Tears of the Kingdom", "Zelda Tears of the Kingdom reviews"),
+    ]
+    tech_products = [
+        "iPhone 16", "Steam Deck OLED", "PlayStation 5 Pro", "Nintendo Switch 2",
+        "RTX 5080", "RX 7800 XT", "MacBook Air M3", "Pixel 9", "Galaxy S25",
+        "Raspberry Pi 5", "Kindle Paperwhite", "AirPods Pro",
+    ]
+
+    for title, qtitle in games_and_media:
+        pairs.append((f"Is {title} a good game?", qtitle))
+        pairs.append((f"What is the video game {title}?", title))
+        pairs.append((f"What is {title}?", title))
+        pairs.append((f"Tell me about {title}.", title))
+        pairs.append((f"What are the reviews for {title}?", qtitle))
+        pairs.append((f"Tell me the latest news about {title}.", f"{title} latest news"))
+
+    for prod in tech_products:
+        pairs.append((f"What is the {prod}?", prod))
+        pairs.append((f"How much does the {prod} cost right now?", f"{prod} current price"))
+        pairs.append((f"Is the {prod} worth buying?", f"{prod} reviews"))
+        pairs.append((f"What are the specs of the {prod}?", f"{prod} specifications"))
+
+    pairs.extend(awards_and_events)
+
+    filtered: list[tuple[str, str]] = []
+    seen_q: set[str] = set()
+    for q, query in pairs:
+        low = q.lower()
+        if any(ent in low for ent in _HELD_OUT_TOOL_ENTITIES):
+            continue
+        if low in seen_q:
+            continue
+        seen_q.add(low)
+        filtered.append((q, f"{SEARCH_START}{query}{SEARCH_END}"))
+
+    rng = random.Random(seed)
+    rng.shuffle(filtered)
+    return filtered[:1200]
+
+
+def build_multi_turn_recall_examples(max_examples: int = 600, seed: int = 42) -> list[list[tuple[str, str]]]:
+    """Generate diverse 2- and 3-turn conversational memory examples (disjoint from benchmark prompts)."""
+    rng = random.Random(seed + 77)
+    instruments = ["violin", "cello", "banjo", "trumpet", "flute", "drums", "ukulele", "harp", "oboe", "saxophone", "mandolin", "accordion", "clarinet", "marimba", "bassoon", "harmonica"]
+    hobbies = ["pottery", "archery", "woodworking", "beekeeping", "origami", "birdwatching", "calligraphy", "stargazing", "sailing", "knitting", "bouldering", "fencing", "quilting", "kayaking", "sculpting", "engraving"]
+    drinks = ["matcha", "espresso", "lemonade", "chamomile", "cider", "cocoa", "kombucha", "chai", "ginger ale", "hibiscus tea", "oolong tea", "apple juice", "iced coffee", "mint tea", "rosemary tea", "barley tea"]
+    projects = ["a birdhouse", "a wooden clock", "a solar rover", "a model ship", "a ceramic bowl", "a weather station", "a brass lamp", "a leather satchel", "a garden bench", "a kite frame", "a bookshelf", "a spice rack", "a copper lantern", "a puzzle box", "a bonsai stand", "a drafting stool"]
+    destinations = ["Reykjavik", "Kyoto", "Lisbon", "Zurich", "Edinburgh", "Dubrovnik", "Bergen", "Valletta", "Tallinn", "Ghent", "Salzburg", "Funchal", "Bologna", "Antwerp", "Graz", "Ljubljana"]
+    nicknames = ["Milo", "Nora", "Bram", "Tessa", "Owen", "Cora", "Finn", "Sable", "Rowan", "Juno", "Elias", "Maren", "Lyle", "Wren", "Dario", "Anya"]
+    codes = ["BX-419", "KR-802", "TV-317", "PL-654", "MN-208", "ZD-915", "HG-541", "QW-723", "CL-189", "FR-462", "JP-358", "NV-604", "ST-947", "DK-126", "WY-583", "RP-771"]
+
+    specs: list[tuple[list[str], list[str], list[str], list[str], list[str]]] = [
+        (
+            instruments,
+            ["I started learning to play the {v} this semester.", "Every evening I practice the {v} for half an hour.", "My music teacher is helping me learn the {v}.", "I just bought a second-hand {v} to practice at home."],
+            ["That sounds wonderful! Enjoy practicing the {v}.", "Learning the {v} is a rewarding skill."],
+            ["Which musical instrument did I say I am learning?", "What instrument am I practicing?", "Remind me which instrument I mentioned earlier."],
+            ["You said you are learning to play the {v}.", "You mentioned the {v}."],
+        ),
+        (
+            hobbies,
+            ["My weekend hobby is {v} with a local club.", "On Saturdays I usually spend a few hours on {v}.", "Lately I have really been getting into {v}.", "My favorite relaxing pastime is {v}."],
+            ["That sounds like a relaxing way to spend your weekends.", "{v} sounds like a really enjoyable pastime!"],
+            ["What is my weekend hobby?", "Which pastime did I say I enjoy?", "What hobby did I tell you about?"],
+            ["Your hobby is {v}.", "You told me you enjoy {v}."],
+        ),
+        (
+            drinks,
+            ["Whenever I study late, I always brew {v}.", "My go-to drink in the afternoon is {v}.", "I always keep {v} on my desk while reading.", "Before starting work, I like to make a cup of {v}."],
+            ["A cup of {v} is a nice companion while focusing.", "That sounds refreshing!"],
+            ["What drink did I mention earlier?", "What do I like to drink while studying?", "Which beverage did I say is my go-to?"],
+            ["You mentioned {v}.", "You said you drink {v}."],
+        ),
+        (
+            projects,
+            ["In my garage workshop, I am building {v} from scratch.", "This month my DIY project is making {v}.", "Over the weekend I started crafting {v}.", "I am putting together {v} for a friend."],
+            ["Building {v} sounds like a fun hands-on project!", "That sounds like a great workshop project."],
+            ["What am I building in my workshop?", "What is my current DIY project?", "Remind me what I am crafting."],
+            ["You are building {v}.", "Your project is {v}."],
+        ),
+        (
+            destinations,
+            ["Next spring I am flying to {v} for a two-week holiday.", "I just booked my train tickets to {v}.", "My next vacation destination is {v}.", "This autumn I plan to visit {v} for the first time."],
+            ["{v} is a great choice for a trip!", "Have a wonderful time visiting {v}!"],
+            ["Which destination am I traveling to?", "Where did I say my next trip is?", "Which city am I planning to visit?"],
+            ["You are traveling to {v}.", "You said you plan to visit {v}."],
+        ),
+        (
+            nicknames,
+            ["My cousin's nickname in our family is {v}.", "Everyone in our neighborhood calls my older sibling {v}.", "My lab partner goes by the name {v}.", "My chess coach is named {v}."],
+            ["Got it, I will remember the name {v}.", "Nice, I have noted that name."],
+            ["What name did I mention just now?", "Who did I say I was talking about?", "Remind me of the name I told you."],
+            ["You mentioned {v}.", "The name you told me is {v}."],
+        ),
+        (
+            codes,
+            ["Please remember my workshop locker code: {v}.", "My temporary ticket reference number is {v}.", "Keep track of my storage box tag {v} for me.", "My conference badge ID is {v}."],
+            ["Understood, I have noted {v}.", "Got it, I will remember {v}."],
+            ["What was the code I asked you to remember?", "What reference code did I give you?", "Remind me of the ID code I shared."],
+            ["The code you gave me is {v}.", "Your code is {v}."],
+        ),
+    ]
+
+    distractors = [
+        ("Also, the weather outside looks cloudy today.", "Cloudy days are great for staying cozy indoors."),
+        ("By the way, I need to organize my desk later.", "A tidy desk always makes focusing easier."),
+        ("I just finished a quick walk around the block.", "Fresh air is a great way to reset your mind."),
+    ]
+
+    examples: list[list[tuple[str, str]]] = []
+    seen_q: set[tuple[str, str]] = set()
+    attempts = 0
+    while len(examples) < max_examples and attempts < max_examples * 10:
+        attempts += 1
+        pool, u1_opts, a1_opts, u2_opts, a2_opts = specs[attempts % len(specs)]
+        val = rng.choice(pool)
+        u1 = rng.choice(u1_opts).format(v=val)
+        a1 = rng.choice(a1_opts).format(v=val)
+        u2 = rng.choice(u2_opts).format(v=val)
+        a2 = rng.choice(a2_opts).format(v=val)
+        key = (u1.lower(), u2.lower())
+        if key in seen_q:
+            continue
+        seen_q.add(key)
+        if attempts % 3 == 0:
+            du, da = rng.choice(distractors)
+            examples.append([(u1, a1), (du, da), (u2, a2)])
+        else:
+            examples.append([(u1, a1), (u2, a2)])
+    return examples
+
+
+def build_prose_replay_shard(
+    out_dir: Path,
+    tok_path: Path,
+    target_tokens: int = 500_000,
+    skip_first_docs: int = 8000,
+    seed: int = 42,
+    rebuild: bool = False,
+) -> Path:
+    """Build a local general-prose replay shard (strictly disjoint from val_tokens.npy) for SFT stability."""
+    from datasets import load_dataset
+
+    out_dir = Path(out_dir)
+    out_npy = out_dir / "prose_replay.npy"
+    if not rebuild and out_npy.exists():
+        return out_npy
+
+    out_dir.mkdir(parents=True, exist_ok=True)
+    tok = SimpleTokenizer.from_file(tok_path)
+    docs: list[str] = []
+
+    for ds_name, ds_cfg, limit in [
+        ("HuggingFaceFW/fineweb-edu", "sample-10BT", 1800),
+        ("wikimedia/wikipedia", "20231101.simple", 1200),
+    ]:
+        try:
+            ds = load_dataset(ds_name, ds_cfg, split="train", streaming=True)
+            added = 0
+            for idx, row in enumerate(ds):
+                if idx < skip_first_docs:
+                    continue
+                txt = (row.get("text") or "").strip()
+                if len(txt) >= 120:
+                    docs.append(txt[:2500])
+                    added += 1
+                    if added >= limit:
+                        break
+        except Exception as exc:
+            print(f"Warning: prose replay partial skip for {ds_name} ({exc})")
+
+    rng = random.Random(seed + 123)
+    rng.shuffle(docs)
+    ids: list[int] = []
+    for doc in docs:
+        ids.append(tok.bos_id)
+        ids.extend(tok.encode(doc, add_bos=False, add_eos=False))
+        ids.append(tok.eos_id)
+        if len(ids) >= target_tokens:
+            break
+    if len(ids) < 2048:
+        raise RuntimeError("Failed to collect enough prose replay tokens from HuggingFace streams.")
+    np.save(out_npy, np.asarray(ids[:target_tokens], dtype=np.uint16))
+    return out_npy
+
+
+def build_math_examples(max_examples: int = 3000, seed: int = 42) -> list[tuple[str, str]]:
+    """Generate varied arithmetic + 1-step word problems while strictly excluding (a+b)%5==0."""
+    rng = random.Random(seed)
+    examples: list[tuple[str, str]] = []
+    seen_q: set[str] = set()
+
+    def _add(q: str, a: str) -> None:
+        low = q.lower()
+        if low not in seen_q and len(examples) < max_examples:
+            seen_q.add(low)
+            examples.append((q, a))
+
+    add_templates = [
+        ("What is {a} + {b}?", "{a} + {b} is {c}."),
+        ("what is {a}+{b}", "{a} + {b} = {c}."),
+        ("Calculate {a} + {b}.", "The answer is {c}."),
+        ("Add {a} and {b}.", "{a} plus {b} equals {c}."),
+    ]
+    sub_templates = [
+        ("What is {a} - {b}?", "{a} - {b} is {c}."),
+        ("what is {a}-{b}", "{a} - {b} = {c}."),
+        ("Calculate {a} - {b}.", "The answer is {c}."),
+        ("Subtract {b} from {a}.", "{a} minus {b} equals {c}."),
+    ]
+    mul_templates = [
+        ("What is {a} * {b}?", "{a} * {b} is {c}."),
+        ("What is {a} times {b}?", "{a} times {b} equals {c}."),
+        ("Calculate {a} * {b}.", "The answer is {c}."),
+    ]
+    word_templates = [
+        ("If you have {a} apples and get {b} more, how many apples do you have?", "{a} + {b} = {c}, so you have {c} apples."),
+        ("A box holds {a} pencils and you add {b} more. How many pencils are in the box?", "There are {c} pencils in the box."),
+        ("There are {a} books on a shelf and you take away {b}. How many books remain?", "{a} - {b} = {c}, so {c} books remain."),
+        ("Each bag has {a} marbles. How many marbles are in {b} bags?", "{a} * {b} = {c}, so there are {c} marbles."),
+    ]
+
+    attempts = 0
+    while len(examples) < max_examples and attempts < max_examples * 8:
+        attempts += 1
+        kind = attempts % 4
+        if kind == 0:
+            a = rng.randint(1, 99)
+            b = rng.randint(1, 99)
+            if (a + b) % 5 == 0:
+                continue
+            qt, at = rng.choice(add_templates)
+            _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a + b))
+        elif kind == 1:
+            a = rng.randint(5, 120)
+            b = rng.randint(1, a)
+            qt, at = rng.choice(sub_templates)
+            _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a - b))
+        elif kind == 2:
+            a = rng.randint(2, 20)
+            b = rng.randint(2, 20)
+            qt, at = rng.choice(mul_templates)
+            _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a * b))
+        else:
+            mode = rng.randint(0, 2)
+            if mode == 0:
+                a = rng.randint(2, 40)
+                b = rng.randint(2, 40)
+                if (a + b) % 5 == 0:
+                    continue
+                qt, at = word_templates[rng.randint(0, 1)]
+                _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a + b))
+            elif mode == 1:
+                a = rng.randint(10, 60)
+                b = rng.randint(1, a - 1)
+                qt, at = word_templates[2]
+                _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a - b))
+            else:
+                a = rng.randint(2, 12)
+                b = rng.randint(2, 12)
+                qt, at = word_templates[3]
+                _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a * b))
+
+    return examples
+
+
+def prepare_v8_sft_dataset(
+    out_dir: Path,
+    tok_path: Path,
+    max_seq_len: int = 512,
+    max_squad: int = 12000,
+    max_smol: int = 6000,
+    max_alpaca: int = 3000,
+    max_math: int = 3000,
+    max_gsm8k: int = 1500,
+    seed: int = 42,
+    rebuild: bool = False,
+) -> dict[str, Path]:
+    """Build v8 SFT dataset: SQuAD v2 + SmolTalk + Alpaca + Math/GSM8K + diverse Tool/Search."""
+    from datasets import load_dataset
+
+    out_dir = Path(out_dir)
+    train_pt = out_dir / "chat_train.pt"
+    val_pt = out_dir / "chat_val.pt"
+    if not rebuild and train_pt.exists() and val_pt.exists():
+        return {"train": train_pt, "val": val_pt}
+
+    held_out_prompts = {
+        "good afternoon, how is it going?",
+        "describe yourself in one short sentence.",
+        "what can i do on a rainy day?",
+        "why is it good to drink water?",
+        "tell me something nice about dogs.",
+        "i feel a bit stressed today, any advice?",
+        "what makes a good friend?",
+        "can you greet me politely?",
+        "what is a game?",
+        "what is a video game?",
+        "what is a computer?",
+        "what is music?",
+        "what is a library?",
+        "what is gravity?",
+        "what is a volcano?",
+        "what is photosynthesis?",
+        "what is a river?",
+        "what is the united states of america?",
+        "what is artificial intelligence?",
+        "who won the nobel peace prize in 2023?",
+        "what is the current population of canada?",
+        "what is the weather in berlin right now?",
+        "who is the current ceo of apple?",
+        "what is the stock price of microsoft today?",
+    }
+
+    bench_path = Path(__file__).resolve().parent.parent / "benchmarks" / "littlebit_core_bench.json"
+    if bench_path.exists():
+        bench = json.loads(bench_path.read_text(encoding="utf-8"))
+        for cat in bench.get("grounded_trust", {}).values():
+            for item in cat:
+                held_out_prompts.add(item["question"].strip().lower())
+        for cat in bench.get("tool_calibration", {}).values():
+            for item in cat:
+                held_out_prompts.add(item["prompt"].strip().lower())
+        for item in bench.get("multi_turn_memory", []):
+            held_out_prompts.add(item["turn1"].strip().lower())
+            held_out_prompts.add(item["turn2"].strip().lower())
+        for cat in bench.get("core_reasoning", {}).values():
+            for item in cat:
+                held_out_prompts.add(item["prompt"].strip().lower())
+
+    tok = SimpleTokenizer.from_file(tok_path)
+    seen: set[tuple[str, ...]] = set()
+    encoded: list[tuple[torch.Tensor, torch.Tensor]] = []
+
+    def _add_turns(turns: list[tuple[str, str]]) -> bool:
+        key = tuple(item for u, a in turns for item in (u.strip().lower(), a.strip().lower()))
+        if key in seen:
+            return False
+        if any(u.strip().lower() in held_out_prompts for u, _ in turns):
+            return False
+        enc = _encode_chat_turns(turns, tok, max_seq_len=max_seq_len)
+        if enc is None:
+            return False
+        seen.add(key)
+        encoded.append(enc)
+        return True
+
+    # 1. SQuAD v2 grounded reading comprehension (answerable + unanswerable abstention/search)
+    try:
+        squad_ans = 0
+        squad_unans = 0
+        max_unans = max_squad // 4
+        try:
+            ds_sq = load_dataset("rajpurkar/squad_v2", split="train", streaming=True)
+        except Exception:
+            ds_sq = load_dataset("rajpurkar/squad", split="train", streaming=True)
+        for row in ds_sq:
+            if squad_ans >= max_squad and squad_unans >= max_unans:
+                break
+            ctx = (row.get("context") or "").strip()
+            q = (row.get("question") or "").strip()
+            ans_list = (row.get("answers") or {}).get("text") or []
+            if not ctx or not q:
+                continue
+            key = ("squad", ctx[:80].lower(), q.lower())
+            if key in seen or q.lower() in held_out_prompts:
+                continue
+            if ans_list:
+                if squad_ans >= max_squad:
+                    continue
+                ans = ans_list[0].strip()
+                if not ans:
+                    continue
+                # Mix natural full-sentence grounded answers with concise spans so replies aren't robotic
+                if squad_ans % 3 == 0:
+                    ans_text = f"Based on the context, the answer is {ans}."
+                elif squad_ans % 3 == 1:
+                    ans_text = f"According to the passage, it is {ans}."
+                else:
+                    ans_text = ans
+                enc = _encode_grounded_pair(ctx, q, ans_text, tok, max_seq_len=max_seq_len)
+                if enc is not None:
+                    seen.add(key)
+                    encoded.append(enc)
+                    squad_ans += 1
+            else:
+                if squad_unans >= max_unans:
+                    continue
+                if squad_unans % 2 == 0:
+                    ans = "I cannot find the answer in the provided context."
+                else:
+                    ans = f"I cannot find that in the provided context. {SEARCH_START}{q.rstrip('?')}{SEARCH_END}"
+                enc = _encode_grounded_pair(ctx, q, ans, tok, max_seq_len=max_seq_len)
+                if enc is not None:
+                    seen.add(key)
+                    encoded.append(enc)
+                    squad_unans += 1
+    except Exception as exc:
+        print(f"Warning: skipping SQuAD stream ({exc})")
+
+    # 1b. Dolly-15k grounded context QA (natural full-sentence answers from paragraphs)
+    try:
+        dolly_added = 0
+        ds_dolly = load_dataset("databricks/databricks-dolly-15k", split="train", streaming=True)
+        for row in ds_dolly:
+            if dolly_added >= 2500:
+                break
+            ctx = (row.get("context") or "").strip()
+            inst = (row.get("instruction") or "").strip()
+            resp = (row.get("response") or "").strip()
+            if not ctx or not inst or not resp:
+                continue
+            if inst.lower() in held_out_prompts:
+                continue
+            key = ("dolly_ctx", ctx[:80].lower(), inst.lower())
+            if key in seen:
+                continue
+            enc = _encode_grounded_pair(ctx, inst, resp, tok, max_seq_len=max_seq_len)
+            if enc is not None:
+                seen.add(key)
+                encoded.append(enc)
+                dolly_added += 1
+    except Exception as exc:
+        print(f"Warning: skipping Dolly context stream ({exc})")
+
+    # 2. Capped SmolTalk everyday-conversations
+    smol_added = 0
+    ds_smol = load_dataset("HuggingFaceTB/smoltalk", "everyday-conversations", split="train", streaming=True)
+    for row in ds_smol:
+        if smol_added >= max_smol:
+            break
+        msgs = row.get("messages") or []
+        turns: list[tuple[str, str]] = []
+        j = 0
+        while j + 1 < len(msgs):
+            if msgs[j].get("role") == "user" and msgs[j + 1].get("role") == "assistant":
+                u = (msgs[j].get("content") or "").strip()
+                a = (msgs[j + 1].get("content") or "").strip()
+                if u and a:
+                    turns.append((u, a))
+                j += 2
+            else:
+                j += 1
+        for k in range(len(turns)):
+            if smol_added >= max_smol:
+                break
+            if _add_turns([turns[k]]):
+                smol_added += 1
+            if k + 1 < len(turns) and smol_added < max_smol:
+                if _add_turns([turns[k], turns[k + 1]]):
+                    smol_added += 1
+
+    # 3. Capped Alpaca QA
+    try:
+        alp_added = 0
+        ds_alp = load_dataset("tatsu-lab/alpaca", split="train", streaming=True)
+        for i, row in enumerate(ds_alp):
+            if i >= 25000 or alp_added >= max_alpaca:
+                break
+            ctx = (row.get("input") or "").strip()
+            inst = (row.get("instruction") or "").strip()
+            out = (row.get("output") or "").strip()
+            if ctx or not inst or not out:
+                continue
+            if _add_turns([(inst, out)]):
+                alp_added += 1
+    except Exception as exc:
+        print(f"Warning: skipping Alpaca stream ({exc})")
+
+    # 4. Synthetic arithmetic + GSM8K step-by-step math
+    for q, a in build_math_examples(max_examples=max_math, seed=seed):
+        _add_turns([(q, a)])
+
+    try:
+        gsm_added = 0
+        ds_gsm = load_dataset("openai/gsm8k", "main", split="train", streaming=True)
+        for row in ds_gsm:
+            if gsm_added >= max_gsm8k:
+                break
+            q = (row.get("question") or "").strip()
+            a = (row.get("answer") or "").strip()
+            if not q or not a:
+                continue
+            a = re.sub(r"<<[^>]*>>", "", a)
+            a = re.sub(r"####\s*(.+)", r"Therefore, the answer is \1.", a).strip()
+            if _add_turns([(q, a)]):
+                gsm_added += 1
+    except Exception as exc:
+        print(f"Warning: skipping GSM8K stream ({exc})")
+
+    # 5. Tool / Search readiness pairs + Multi-turn recall + Core chat
+    # Upsample diverse search pairs slightly (2x) so <|search|> isn't drowned out by 25k chat/SQuAD rows
+    search_pairs = build_diverse_search_examples(seed=seed)
+    for q, search_reply in search_pairs:
+        if q.strip().lower() in held_out_prompts:
+            continue
+        enc = _encode_chat_turns([(q, search_reply)], tok, max_seq_len=max_seq_len)
+        if enc is not None:
+            encoded.append(enc)
+            encoded.append(enc)
+
+    for turns in build_multi_turn_recall_examples(max_examples=600, seed=seed):
+        _add_turns(turns)
+
+    for q, query, ctx, ans in TOOL_SEARCH_EXAMPLES:
+        _add_turns([(q, f"{SEARCH_START}{query}{SEARCH_END}")])
+        if ctx and ans:
+            enc = _encode_grounded_pair(ctx, q, ans, tok, max_seq_len=max_seq_len)
+            if enc is not None:
+                encoded.append(enc)
+
+    for u, a in CORE_CHAT_EXAMPLES:
+        _add_turns([(u, a)])
+    for turns in CORE_MULTI_TURN_EXAMPLES:
+        _add_turns(turns)
+
+    rng = random.Random(seed)
+    rng.shuffle(encoded)
+    n_val = max(64, int(len(encoded) * 0.05))
+    out_dir.mkdir(parents=True, exist_ok=True)
+    torch.save(encoded[:n_val], val_pt)
+    torch.save(encoded[n_val:], train_pt)
+    return {"train": train_pt, "val": val_pt}

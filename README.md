@@ -1,2 +1,109 @@
-# SubBit-Recursive-Reasoning-Core
-This is just a simple repository based on a Hypothetical with the goal of benefiting everyone
+# LittleBit Recursive LLM
+
+An open-source research project training tiny, English-speaking, natively recursive language models **from scratch** by combining three core mechanisms in a single reusable, expert-ready Transformer block (`RecursiveExpertBlock`):
+
+1. **Sub-1-Bit Matrix Factorization (`LittleBitLinear`, `0.75 BPW`)** — low-rank binarized latent factors $U, V \in \{-1, +1\}$ with zero-safe Straight-Through Estimation (`sign_ste`), FP32 multi-scale compensation (`s_row`, `s_lat`, `s_col`), and Dual-SVID + 5-step Alternating Least Squares (ALS) initialization.
+2. **Native Recursive Thinking** — weight-tied recurrent passes (`K=4` loops) over hidden states with learned step embeddings and progressive deep supervision, multiplying effective depth (`4×`) with zero extra weight storage.
+3. **Inter-Loop Anti-Drift Check (`LoopCheck`)** — a lightweight FP32 stability gate (`tanh` outlier clamping + learned update/anchor gates + `RMSNorm`) between every recursive loop to prevent sub-1-bit rounding errors from compounding.
+
+---
+
+## Key Research Findings
+
+### 1. FP32 `LoopCheck` Eliminates Sub-1-Bit Recursive Drift
+In controlled 300-step ablations at `0.50 BPW` (`70.4 KB` core):
+- **Without `LoopCheck`**: hidden-state norm ballooned **5×** across loops (`16.10 → 80.71`, `norm_ratio` up to `3.111`).
+- **With `LoopCheck`**: hidden-state norm stayed rock-steady (`norm_ratio = 1.000–1.002`) with lower validation perplexity (`2.43` vs `2.55`).
+
+### 2. Sub-1-Bit Compression Preserves Recursive Refinement
+Even after **37× compression** (`24.3 MB` FP32 → **`657.92 KB`** at `0.7499` binary BPW), Loop 1 → Loop 4 perplexity dropped strictly monotonically by **`-48.4%`** (`228.34 → 117.77` on held-out benchmark passages) — matching or exceeding FP32's `-41.2%` recursive gain (`108.71 → 63.96`), with **`100.0 / 100`** Recursive Health pre-SFT.
+
+### 3. Controlled `0.75 BPW` vs `32.0 BPW` Experiment (`v9`)
+To isolate whether sub-1-bit compression or parameter count (`d_model=512, n_blocks=2` = `6.2M` core params) limited open-ended fluency, we ran the **exact same 500M FP32 base + exact same 4k SFT** both with and without Stage 2 `0.75 BPW` compression on our frozen, zero-overlap 420-question benchmark (**LittleBit-Core-Bench v1.0**):
+
+| Model | Core Size & BPW | Core Score | Grounded Trust | Name-Swap (Common / Made-Up) | Tool Calibration (`F1`) | Multi-Turn Memory | Core Reasoning | 2-Way Log-Prob Acc |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `dummy` (`"The answer is 2."`) | `0 KB` | `0.0` | `0.0` | `0% / 0%` | `0.0` (`0%`) | `0.0` | `0.0` | `N/A` |
+| `v7-local` (16M tok, DirectML) | `390 KB` (`0.75`) | `10.2` *(3p)* | `20.8` | `44% / 36%` | `N/A` | `2.0` | `2.0` | `74.9%` |
+| `v8-500M` (CE QAT + old SFT) | `658 KB` (`0.75`) | `14.8` | `33.3` | `60% / 68%` | `3.5` (`0%`) | `2.0` | `8.0` | `77.0%` |
+| **`v9-0.75BPW` (300M Distill QAT + fixed SFT)** | **`658 KB` (`0.75`)** | **`40.8`** | **`48.3`** | **`84% / 96%`** | `78.5` (**`97.0%`**) | **`22.0`** | **`15.0`** | **`77.6%`** |
+| `v9-FP32` (same 500M + same SFT, no QAT) | `24,320 KB` (`32.0`) | `37.7` | `43.3` | `60% / 72%` | **`82.0`** (**`97.0%`**) | **`22.0`** | `7.0` | `76.7%` |
+| `v10` (`768×6`, `K=4`, `1.0B` tok — *training*) | `~4.5 MB` (`0.75`) | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* |
+
+**Takeaway**: At **37× smaller size**, `0.75 BPW` matched or beat full 32-bit FP32 across the benchmark (`40.8` vs `37.7`, identical `97.0%` search F1, `96%` made-up name-swap accuracy). Both `v9-0.75BPW` and `v9-FP32` still drifted in open-ended chat — proving **parameter count (`6.2M` core params), not `0.75 BPW` quantization**, was the bottleneck. This directly motivated scaling `v10` to `d_model=768, n_blocks=6, K=4` (`~42.5M` unique / `~170M` effective core params, still packed into **`~4.5 MB`** at `0.75 BPW`).
+
+### 4. SFT Recursive Regression Discovery
+Running chat SFT with `deep_supervision_weight=0.0` and no prose replay caused Loops 3 & 4 to regress on general English prose (`Recursive Health: 100.0 → 0.0`, `17.1%` regression). Enabling `deep_sup=0.2` + `15%` general prose replay cut regression `5.5×` (`17.1% → 3.1%`) and kept `val_tokens` strictly monotonic; capping SFT at ~2–3 epochs (`1,500` steps) prevents late-epoch overfitting.
+
+### 5. AMD RX 6600 DirectML Engineering Notes
+Practical `torch-directml` workarounds verified by unit tests in `tests/`:
+- 4D `torch.triu` silently returns zeros on DirectML → build 2D causal mask on CPU and cache per `(seq_len, device, dtype)`.
+- `model.to(device)` unties tied weights on DirectML → keep `tok_emb` and `lm_head` explicitly untied and save CPU `state_dict`s.
+- `F.cross_entropy(..., ignore_index=-100)` NaNs on heavily masked SFT batches on DirectML → filter valid positions via `index_select` on DirectML (use native CE on CUDA/CPU).
+
+---
+
+## Repository Structure
+
+```text
+src/
+  littlebit.py        # LittleBitLinear (0.75 BPW), sign_ste, FP32 RMSNorm, Dual-SVID + 5-step ALS
+  loop_check.py       # FP32 inter-loop anti-drift check (tanh clamp + gates + RMSNorm)
+  block.py            # RecursiveExpertBlock (SDPA + DirectML mask + clone_as_expert)
+  model.py            # LittleBitRecursiveLM, progressive deep supervision, FP32->LittleBit conversion
+  streaming_data.py   # Resilient HF streaming pretrain + SQuAD v2/Dolly/SmolTalk/GSM8K/Search SFT
+  web_search.py       # Zero-API-key DuckDuckGo Instant + Wikipedia REST search for <|search|>
+  tokenizer.py        # Byte-level BPE tokenizer with <|search|> / <|context|> preservation
+scripts/
+  train_kaggle.py     # Multi-stage CUDA/Colab/Kaggle trainer (DDP, BF16/FP16 AMP, Self-Distillation QAT, SFT)
+  benchmark.py        # Frozen LittleBit-Core-Bench v1.0 runner (420 items, 0 training overlap)
+  chat.py             # Interactive CLI with --web-search, /search, and --show-loops
+  eval_gen.py         # Held-out generation checks (concepts, grounded, tools, math)
+  pack_for_kaggle.py  # Packs code + frozen benchmark into littlebit_kaggle_bundle.zip
+benchmarks/
+  littlebit_core_bench.json  # Frozen v1.0 benchmark (420 items, verified 0 overlap)
+  results/                   # Saved JSON benchmark reports (dummy, v7, v8, v9, v9-fp32)
+colab/
+  train_v10_l4.ipynb         # 1-click Google Colab L4 notebook (BF16 + Google Drive auto-save/resume)
+kaggle/
+  train_littlebit_t4x2.ipynb # Kaggle T4 x2 DDP notebook
+tests/                       # 26 unit tests (DirectML parity, causal mask, retries, 0-overlap, web search)
+PROGRESS.md                  # Full chronological research & engineering log
+```
+
+---
+
+## Quickstart
+
+### Run the Test Suite (26 Tests)
+```bash
+pytest -q tests/
+```
+
+### Interactive Chat with Live Web Search (Zero API Keys)
+```bash
+python scripts/chat.py \
+  --checkpoint checkpoints_v9/littlebit_chat/checkpoint.pt \
+  --tokenizer checkpoints_v9/tokenizer.json \
+  --web-search --show-search-context --show-loops
+```
+
+### Run Frozen `LittleBit-Core-Bench v1.0`
+```bash
+python scripts/benchmark.py \
+  --checkpoint checkpoints_v9/littlebit_chat/checkpoint.pt \
+  --tokenizer checkpoints_v9/tokenizer.json \
+  --label my-model \
+  --compare benchmarks/results/v9_distill300m.json \
+  --out benchmarks/results/my_model.json
+```
+
+---
+
+## Roadmap
+- **Phase 1–3** *(Done)*: `LittleBitLinear` (`0.75 BPW`), `LoopCheck`, native `K=4` recursive thinking, frozen `LittleBit-Core-Bench v1.0`, live zero-key `--web-search`, and `0.75 BPW` vs `FP32` parity proof.
+- **v10** *(In Progress on Colab L4 BF16)*: Scale core to `d_model=768, n_blocks=6, K=4` (`~170M` effective params → `~4.5 MB` packed at `0.75 BPW`) on `1.0B` tokens + 300M Self-Distillation QAT + 1.5k clean SFT.
+- **Phase 4** *(Next)*: Clone `RecursiveExpertBlock` (`clone_as_expert()`) into specialized `~4.5 MB` domain experts (General Chat, Math/Logic, Grounded/Search, LittleBit Lab Copilot) behind a lightweight router.
+- **Phase 5** *(Future)*: 1-bit bit-packed inference exporter (`~4.5 MB` core + INT8 vocab) for offline Android / PWA (WebAssembly/WebGPU) deployment.
+
+See [PROGRESS.md](PROGRESS.md) for the complete chronological experiment log and training curves.

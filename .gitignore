@@ -1,0 +1,16 @@
+# Environments & caches
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local training data, weights, and archives (keep benchmarks/results/*.json)
+data/
+data_v*/
+checkpoints/
+checkpoints_v*/
+*.pt
+*.npy
+*.zip
+v/
+handoff.md
