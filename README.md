@@ -1,4 +1,4 @@
-# LittleBit Recursive LLM
+# SubBit Recursive Reasoning Core (LittleBit)
 
 An open-source research project training tiny, English-speaking, natively recursive language models **from scratch** by combining three core mechanisms in a single reusable, expert-ready Transformer block (`RecursiveExpertBlock`):
 

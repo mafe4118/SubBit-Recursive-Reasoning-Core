@@ -42,43 +42,37 @@ Train a tiny, English-speaking, natively recursive LLM from scratch with minimal
 | **v8-500M (Kaggle T4 x2 Baseline)** | `n_blocks=2, d_model=512, K=4`, 8,192 vocab: 500M FP32 (`7,630` steps) → ~92M CE QAT (`1,400/1,526` steps, `0.75` BPW) → 3k Chat/Tool SFT (pre-upgrade bundle) | `657.92 KB` (`0.7499` bin / `0.8657` tot) | S1 FP32 `3.0572` (`21.27`) / QAT `3.6798` (`39.64`) / SFT `2.7421` (`15.52` @900) | `0.999–1.120` | Pre-SFT Recursive Health **`100.0/100`** (`loop_ppls=[228.34→117.77]`, `-48.4%`); SFT without `deep_sup` broke Loops 3–4 (`0.0/100`) |
 | **v9-distill300M (Kaggle Commit)** | Same 500M FP32 teacher → **300M Self-Distillation QAT** (`--distill-alpha 0.5 --deep-sup 0.2`, `4,578` steps) → **4k Fixed Upgraded SFT** (`deep_sup=0.2`, `15%` prose replay, SQuAD v2, GSM8K/math, ~1k `<\|search\|>`, 600 multi-turn recall) | `657.92 KB` (`0.7499` bin / `0.8657` tot) | QAT `3.6256` (`37.55`, `loop_ppls=[46.87→32.60]`) / SFT `1.8439` (`6.32`, `prose_loop_ppls=[69.99→50.85]`) | `0.999–1.134` | **Core Score `14.8 → 40.8` (+26.0)**; **Tool F1 `97.0%`** (`49/50` search, `48/50` no-search); **Name-Swap `84%/96%`**; **Multi-Turn `2 → 22`** |
 | **v9-FP32-SFT (Controlled A/B)** | Same 500M FP32 base → **skip Stage 2 QAT** → identical **4k Fixed Upgraded SFT** (isolates `32.0 BPW` vs `0.75 BPW`) | `24,320.00 KB` (`32.0` bin) | SFT `1.3271` (`3.77`, overfit ~9 epochs; `prose_loop_ppls=[51.36→34.98]`) | `0.999–1.124` | **Core Score `37.7`** (vs `v9-0.75BPW` **`40.8`**!); proved **param count (`6.2M`), not `0.75 BPW`**, was the fluency bottleneck |
-| **v10 (`768×6`, Colab L4 BF16)** | `n_blocks=6, d_model=768, n_heads=12, K=4`, 16,384 vocab (`42.5M` unique / `170M` effective core): 1.0B FP32 (`15,259` steps, BF16) → 300M Distill QAT (`0.75 BPW`) → 1.5k Clean SFT (Dolly + SQuAD sentence QA + entity `<\|search\|>`) | `~4.5 MB` target (`0.75` bin) | *In progress*: step 400 `179.04` → 800 `76.66` → 1200 `48.74` → 1600 `39.55` (`-39.2%` loop gain) | *In progress* | Google Drive auto-save/resume every 400 steps; `12,750 tok/s` on L4 BF16 |
+| **v10 (`768×6`, Colab L4 BF16)** | `n_blocks=6, d_model=768, n_heads=12, K=4`, 16,384 vocab (`42.5M` unique / `170M` effective core): 1.0B FP32 (`15,259` steps, BF16) → 300M Distill QAT (`0.75 BPW`) → 1.5k Clean SFT (Dolly + SQuAD sentence QA + entity `<\|search\|>`) | `~4.5 MB` target (`0.75` bin) | *In progress*: step 400 `179.04` → 1200 `48.74` → 2400 `30.39` → 3600 **`24.26`** (`-35.8%` loop gain) | *In progress* | Google Drive auto-save/resume every 400 steps; `12,750 tok/s` on L4 BF16 |
 
 ---
 
-## 4. Held-Out Generalization Evaluation (`scripts/eval_gen.py`)
-Evaluated on **8 unseen English chat prompts** and **10 unseen addition prompts** (`(a + b) % 5 == 0`, strictly excluded from v5 training):
-
-| Checkpoint | Held-Out Math | Avg Distinct-2 | Loop `norm_ratio` | Report |
-| :--- | :---: | :---: | :---: | :--- |
-| **v4** (`checkpoints_v4/littlebit_chat`) | `1 / 10` | `1.000` | `[0.995, 1.001]` | [checkpoints_v4/littlebit_chat/eval_gen.json](checkpoints_v4/littlebit_chat/eval_gen.json) |
-| **v5** (`checkpoints_v5/littlebit_chat`) | `0 / 10` | `0.993` | `[0.994, 1.001]` | [checkpoints_v5/littlebit_chat/eval_gen.json](checkpoints_v5/littlebit_chat/eval_gen.json) |
-| **v6** (`checkpoints_v6/littlebit_chat`) | `1 / 10` (Concepts: **`7 / 8`** loose) | `1.000` | `[0.983, 1.016]` | [checkpoints_v6/littlebit_chat/eval_gen.json](checkpoints_v6/littlebit_chat/eval_gen.json) |
-| **v7** (`checkpoints_v7/littlebit_chat`) | `0 / 10` (Closed: `1 / 8`, **Grounded: `6 / 6`** strict >=2 kw) | `0.979` | `[0.999, 1.006]` (`cos_sim=[0.883, 0.979]`) | [checkpoints_v7/littlebit_chat/eval_gen.json](checkpoints_v7/littlebit_chat/eval_gen.json) |
-| **v8-500M** (`checkpoints_v8/littlebit_chat`) | `0 / 10` (Closed: **`4 / 8`**, Grounded: `0 / 6`, Tool: `0 / 5`) | `0.996` | `[0.999, 1.120]` (`cos_sim=[0.859, 0.990]`) | [checkpoints_v8/littlebit_chat/eval_gen.json](checkpoints_v8/littlebit_chat/eval_gen.json) |
+## 4. Frozen Benchmark & Held-Out Evaluations
 
 ### Frozen Custom Benchmark: `LittleBit-Core-Bench v1.0` (420 Questions, 0 Training Overlap)
+Full raw outputs and per-question scores are tracked in [benchmarks/results/](benchmarks/results/):
 
-| Metric | `dummy` | `v7-local` (`390 KB`) | `v8-500M` (`658 KB`) | `v9-distill300M` (`658 KB`) | Delta (`v9` vs `v8`) |
+| Metric | `dummy` | `v7-local` (`390 KB`) | `v8-500M` (`658 KB`) | **`v9-0.75BPW` (`658 KB`)** | `v9-FP32` (`24.3 MB`) |
 | :--- | :---: | :---: | :---: | :---: | :---: |
-| **Core Score (Active Pillars)** | `0.0` | `10.2` (3 pillars) | `14.8` (4 pillars) | **`40.8`** (4 pillars) | **`+26.0`** |
-| **Head-to-Head (3 Common Pillars)** | `0.0` | `10.2` | `17.6` | **`31.3`** | **`+13.7`** |
-| 1. Grounded Trust (120) | `0.0` | `20.8` (`25/120`) | `33.3` (`40/120`) | **`48.3`** (`58/120`) | **`+15.0`** |
-|   - Name-Swap Common / Made-Up (Toby/Dorvik) | `0% / 0%` | `44% / 36%` | `60% / 68%` | **`84% / 96%`** | `+24% / +28%` |
-| 2. Tool Calibration (100) | `0.0` | `N/A` (no `<\|search\|>`) | `3.5` (`0/50` search, `7/50` ans) | **`78.5`** (`49/50` search, `48/50` no-search, `F1=97.0%`) | **`+75.0`** |
-| 3. Multi-Turn Memory (100) | `0.0` | `2.0` (`2/100`) | `2.0` (`2/100`) | **`22.0`** (`22/100`) | **`+20.0`** |
-| 4. Core Reasoning (100) | `0.0` | `2.0` (`2/100`) | `8.0` (`8/100`) | **`15.0`** (`15/100`) | **`+7.0`** |
-| **2-Way Log-Prob Choice Acc (335)** | `N/A` | `74.9%` (`251/335`) | `77.0%` (`258/335`) | **`77.6%`** (`260/335`) | `+0.6%` |
-|   - Name-Swap Common / Made-Up LP | `N/A` | `96% / 100%` | `100% / 100%` | **`100% / 100%`** | `0% / 0%` |
-| **Diagnostic — Recursive Health (Post-SFT)** | `N/A` | `77.1` | `0.0` (`reg=17.1%`) | `0.0` (`reg=3.1%`, `val_tokens` strictly monotonic `[69.99→50.85]`) | Regression cut `5.5×` |
+| **Core Score (Active Pillars)** | `0.0` | `10.2` (3p) | `14.8` (4p) | **`40.8`** (4p) | `37.7` (4p) |
+| **Head-to-Head (3 Common Pillars)** | `0.0` | `10.2` | `17.6` | **`31.3`** | `26.6` |
+| 1. Grounded Trust (120) | `0.0` | `20.8` | `33.3` | **`48.3`** | `43.3` |
+|   - Name-Swap Common / Made-Up (*Toby* / *Dorvik*) | `0% / 0%` | `44% / 36%` | `60% / 68%` | **`84% / 96%`** | `60% / 72%` |
+| 2. Tool Calibration (100) | `0.0` | `N/A` | `3.5` (`0/50`) | `78.5` (**`97.0%` F1**) | **`82.0`** (**`97.0%` F1**) |
+| 3. Multi-Turn Memory (100) | `0.0` | `2.0` | `2.0` | **`22.0`** | **`22.0`** |
+| 4. Core Reasoning (100) | `0.0` | `2.0` | `8.0` | **`15.0`** | `7.0` |
+| **2-Way Log-Prob Choice Acc (335)** | `N/A` | `74.9%` | `77.0%` | **`77.6%`** | `76.7%` |
+| **Diagnostic — Recursive Health (Post-SFT)** | `N/A` | `77.1` | `0.0` (`reg=17.1%`) | `0.0` (`reg=3.1%`) | `0.0` (`reg=11.1%`) |
+| **Saved Report** | [dummy](benchmarks/results/dummy_baseline.json) | [v7](benchmarks/results/v7_local.json) | [v8](benchmarks/results/v8_500m.json) | [v9-0.75BPW](benchmarks/results/v9_distill300m.json) | [v9-FP32](benchmarks/results/v9_fp32_sft.json) |
 
-**Critical Finding (SFT Recursive Regression)**:
-- `checkpoints_v8/fp32/best.pt`: Recursive Health = **`100.0/100`** (`loop_ppls=[108.71, 71.42, 65.01, 63.96]`, `-41.2%`, 0 regressions).
-- `checkpoints_v8/littlebit_qat/best.pt` (658 KB, 0.75 BPW): Recursive Health = **`100.0/100`** (`loop_ppls=[228.34, 139.64, 122.97, 117.77]`, `-48.4%`, 0 regressions).
-- `checkpoints_v8/littlebit_chat/checkpoint.pt` (post-SFT): Recursive Health = **`0.0/100`** (`loop_ppls=[298.41, 235.74, 258.90, 277.75]`, Loops 3 & 4 regressed).
-- **Root Cause**: `run_sft()` called `model(x, targets=y)` with `deep_supervision_weight=0.0` and zero general-prose replay for 3,000 steps. Next run fix: enable `deep_supervision_weight=0.2` in `run_sft()` + mix ~15% prose replay + use the upgraded SFT dataset (SQuAD v2, GSM8K/math, 40 diverse `<|search|>` templates) + 400M Self-Distillation QAT (`--distill-alpha 0.5`).
-
-**Key Takeaway**: Removing 20x upsampling eliminated 1-to-1 lookup memorization and kept `LoopCheck` stable, while confirming that a single **139.83 KB** (`0.5009` BPW) block needs either broader Stage 1 pretraining or **Phase 4 specialized expert blocks** (e.g., an Arithmetic/Reasoning Expert routed alongside the English Chat Expert) to solve unseen math reliably.
+### Key Verified Engineering Findings
+1. **SFT Recursive Regression (`v8` → `v9`)**:
+   - Pre-SFT `v8` FP32 and `v8` `0.75 BPW` QAT both scored **`100.0/100`** on Recursive Health (`-41.2%` and `-48.4%` Loop 1→4 PPL reduction, 0 regressions).
+   - Running SFT with `deep_supervision_weight=0.0` and zero prose replay crashed Recursive Health to `0.0/100` (`17.1%` regression on Loops 3–4).
+   - Enabling `deep_sup=0.2` + `15%` general prose replay in `v9` cut regression `5.5×` (`3.1%`) and kept `val_tokens` strictly monotonic (`[69.99 → 50.85]`).
+2. **SFT Epoch Overfitting (`v9`)**:
+   - `4,000` SFT steps (`~9` epochs on ~28k rows) overfit SFT (`val=1.33` in FP32) and caused Loop 4 drift past step `1,500` (~3 epochs). Capped `v10` SFT to `1,500` steps at `lr=1e-4`.
+3. **Controlled `0.75 BPW` vs `32.0 BPW` Parity (`v9`)**:
+   - At **37× smaller core size** (`658 KB` vs `24.3 MB`), `v9-0.75BPW` beat `v9-FP32` on the benchmark (`40.8` vs `37.7`), proving parameter count (`6.2M` core params) — not sub-1-bit compression — was the coherence bottleneck.
 
 ---
 
@@ -106,13 +100,10 @@ python scripts/eval_gen.py --checkpoint checkpoints_v9/littlebit_chat/checkpoint
 
 ---
 
-## 6. Next Milestones (v8 Kaggle T4 x2 Pipeline Ready)
-- **v8 Bug Audit & CUDA AMP/DDP Fixes Completed**:
-  - Cleaned duplicated code in [src/chat_data.py](src/chat_data.py) and fixed the uncapped `smol_added` loop bug.
-  - Added `torch.amp.autocast("cuda", enabled=False)` around `RMSNorm` and `LoopCheck`, FP32 scaling with FP16 Tensor Core matmuls in `LittleBitLinear`, native CUDA `F.scaled_dot_product_attention`, native `F.cross_entropy(..., ignore_index=-100)` on CUDA/CPU (keeping `index_select` strictly for DirectML), and progressive `deep_supervision_weight=0.2`.
-  - Upgraded `LittleBitLinear.from_linear` with 5-step alternating least-squares (ALS) scale refinement.
-  - Built [src/streaming_data.py](src/streaming_data.py) (DDP-sharded streaming `FineWeb-Edu` + `SimpleWiki` + `SmolTalk`, plus `SQuAD` reading comprehension + `<|search|>...<|/search|>` tool-readiness SFT) and [scripts/train_kaggle.py](scripts/train_kaggle.py) (`T4 x2` DDP + FP16 AMP + `GradScaler`).
-  - Target v8 core (`d_model=512, n_heads=8, n_blocks=2, num_loops=4, 0.75 BPW`): **657.92 KB** packed (`0.7499` binary BPW / `0.8657` total BPW).
-  - Packaged [littlebit_kaggle_bundle.zip](littlebit_kaggle_bundle.zip) (`51.7 KB`) + [kaggle/train_littlebit_t4x2.ipynb](kaggle/train_littlebit_t4x2.ipynb).
-- **Phase 4 (After Kaggle v8)**: Clone the saturated v8 core into specialized domain experts behind a lightweight router.
-- **Phase 5 (Future — On-Device Phone Export)**: Pack binary 1-bit `U, V` core (`658 KB`) + INT8 embeddings (`~8.4 MB`) into a `~9.6 MB` inference bundle for Android APK / PWA (WASM/WebGPU) / CoreML with live `<|search|>` support.
+## 6. Current & Upcoming Milestones
+- **v10 (`768×6`, `K=4`, `16,384` vocab — In Progress on Colab L4 BF16)**:
+  - Native `BF16` AMP in [scripts/train_kaggle.py](scripts/train_kaggle.py) + Google Drive auto-save/resume in [colab/train_v10_l4.ipynb](colab/train_v10_l4.ipynb).
+  - Upgraded SFT in [src/streaming_data.py](src/streaming_data.py): Dolly-15k full-sentence context QA, sentence-wrapped SQuAD replies, general `"What is <entity>?"` `<|search|>` triggers, and 1,500-step cap (~2–3 epochs).
+  - Live zero-key DuckDuckGo + Wikipedia web search in [src/web_search.py](src/web_search.py) wired into [scripts/chat.py](scripts/chat.py) (`--web-search`).
+- **Phase 4 (Modular Experts)**: Clone the saturated `v10` `RecursiveExpertBlock` (`clone_as_expert()`) into specialized `~4.5 MB` domain experts (General Chat, Math/Logic, Grounded/Search, LittleBit Lab Copilot) behind a lightweight router.
+- **Phase 5 (On-Device Phone Export)**: Pack binary 1-bit `U, V` core (`~4.5 MB`) + INT8 embeddings into a standalone inference bundle for offline Android / PWA (WebAssembly/WebGPU) deployment with live `<|search|>` support.

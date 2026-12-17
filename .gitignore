@@ -14,3 +14,12 @@ checkpoints_v*/
 *.zip
 v/
 handoff.md
+
+# Legacy local-only v1-v7 scripts & superseded scratch notebooks
+scripts/train.py
+scripts/train_chat.py
+scripts/convert_and_qat.py
+scripts/generate.py
+kaggle/cycle1_runA_pretrain_1B.ipynb
+kaggle/cycle1_runA_pretrain_2B.ipynb
+kaggle/cycle1_runB_distill_qat_sft.ipynb
