@@ -14,6 +14,7 @@ import torch
 
 from src.device import device_name, get_device
 from src.model import LittleBitRecursiveConfig, LittleBitRecursiveLM
+from src.prompting import encode_chat_prompt
 from src.tokenizer import SimpleTokenizer
 from src.web_search import extract_search_query, fetch_web_context
 
@@ -24,19 +25,27 @@ def _encode_history_and_prompt(
     tok: SimpleTokenizer,
     max_seq_len: int,
     context: str | None = None,
+    reserve_tokens: int = 64,
+    max_history_turns: int | None = None,
+    show_history: bool = False,
 ) -> list[int]:
-    """Encode up to 1 prior turn (with eos_id + newline) plus optional Context and User: prompt."""
-    ids: list[int] = [tok.bos_id]
-    for prev_u, prev_a in history[-1:]:
-        ids.extend(tok.encode(f"User: {prev_u}\nAssistant: {prev_a}", add_bos=False, add_eos=False))
-        ids.append(tok.eos_id)
-        ids.extend(tok.encode("\n", add_bos=False, add_eos=False))
-    if context:
-        ids.extend(tok.encode(f"Context: {context.strip()}\n", add_bos=False, add_eos=False))
-    ids.extend(tok.encode(f"User: {user_msg.strip()}\nAssistant:", add_bos=False, add_eos=False))
-    if len(ids) >= max_seq_len:
-        ids = [tok.bos_id] + ids[-(max_seq_len - 2) :]
-    return ids
+    """Encode as many recent turns as fit in ``max_seq_len - reserve_tokens``, plus optional Context and prompt."""
+    info = encode_chat_prompt(
+        tok,
+        user_msg,
+        max_seq_len,
+        context=context,
+        history=history,
+        reserve_tokens=reserve_tokens,
+        max_history_turns=max_history_turns,
+    )
+    if show_history:
+        trunc = " | current message TRUNCATED" if info.truncated else ""
+        print(
+            f"  [history] kept {info.turns_kept}/{info.turns_total} turns, "
+            f"prompt {len(info.ids)}/{info.budget} tokens{trunc}"
+        )
+    return info.ids
 
 
 def _generate_reply(
@@ -99,12 +108,16 @@ def _respond_turn(
         else:
             print(f"  [web-search] Lookup failed ({res.error}); answering without context.")
 
+    # Grounded context was only trained single-turn, so history is dropped while a context is active.
     p_ids = _encode_history_and_prompt(
         [] if active_context else history,
         user_msg,
         tok,
         model.config.max_seq_len,
         context=active_context,
+        reserve_tokens=args.max_new_tokens,
+        max_history_turns=args.max_history_turns,
+        show_history=args.show_history,
     )
     reply = _generate_reply(
         model,
@@ -133,6 +146,8 @@ def _respond_turn(
                     tok,
                     model.config.max_seq_len,
                     context=res.context,
+                    reserve_tokens=args.max_new_tokens,
+                    show_history=args.show_history,
                 )
                 reply = _generate_reply(
                     model,
@@ -173,6 +188,17 @@ def main() -> None:
     parser.add_argument("--repetition-penalty", type=float, default=1.15)
     parser.add_argument("--device", type=str, default="auto")
     parser.add_argument("--show-loops", action="store_true")
+    parser.add_argument(
+        "--max-history-turns",
+        type=int,
+        default=None,
+        help="Cap on remembered turns (default: as many as fit in max_seq_len - max_new_tokens; 0 = no memory)",
+    )
+    parser.add_argument(
+        "--show-history",
+        action="store_true",
+        help="Print how many past turns fit into each prompt",
+    )
     parser.add_argument(
         "--web-search",
         action="store_true",

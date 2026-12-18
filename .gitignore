@@ -15,6 +15,7 @@ checkpoints_v*/
 releases/
 v/
 handoff.md
+docs/AI_SYNC.md
 
 # Legacy local-only v1-v7 scripts & cloud-platform notebooks
 scripts/train.py

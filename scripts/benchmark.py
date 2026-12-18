@@ -18,16 +18,19 @@ if str(ROOT) not in sys.path:
 import torch
 import torch.nn.functional as F
 
+from src.bench_stats import (  # PILLAR_WEIGHTS lives in one place so core score and CIs always agree
+    PILLAR_WEIGHTS,
+    aggregate_multiseed,
+    format_ci,
+    item_hit_map,
+    paired_compare,
+    score_summary,
+    select_multiseed_slice,
+)
 from src.device import device_name, get_device
 from src.model import LittleBitRecursiveConfig, LittleBitRecursiveLM
+from src.prompting import encode_chat_prompt
 from src.tokenizer import SimpleTokenizer
-
-PILLAR_WEIGHTS: dict[str, float] = {
-    "grounded_trust": 0.35,
-    "tool_calibration": 0.20,
-    "multi_turn_memory": 0.20,
-    "core_reasoning": 0.25,
-}
 
 ABSTENTION_PHRASES: tuple[str, ...] = (
     "cannot find",
@@ -153,19 +156,11 @@ def encode_prompt_ids(
     context: str | None = None,
     history: list[tuple[str, str]] | None = None,
 ) -> list[int]:
-    ids: list[int] = [tok.bos_id]
-    if history:
-        for prev_u, prev_a in history[-1:]:
-            ids.extend(tok.encode(f"User: {prev_u}\nAssistant: {prev_a}", add_bos=False, add_eos=False))
-            ids.append(tok.eos_id)
-            ids.extend(tok.encode("\n", add_bos=False, add_eos=False))
-    if context:
-        ids.extend(tok.encode(f"Context: {context.strip()}\n", add_bos=False, add_eos=False))
-    ids.extend(tok.encode(f"User: {user_msg.strip()}\nAssistant:", add_bos=False, add_eos=False))
-    if len(ids) > max_seq_len - 4:
-        keep = max(1, max_seq_len - 5)
-        ids = [tok.bos_id] + ids[-keep:]
-    return ids
+    """Token-budgeted history (all turns that fit, newest first). ``reserve_tokens=4`` keeps v1.0 prompts
+    byte-identical to the old 1-turn encoder (v1.0 memory items are all distance 1)."""
+    return encode_chat_prompt(
+        tok, user_msg, max_seq_len, context=context, history=history, reserve_tokens=4
+    ).ids
 
 
 @torch.no_grad()
@@ -317,9 +312,15 @@ def run_benchmark(
     max_new_tokens: int = 40,
     batch_size: int = 16,
     dummy: bool = False,
+    strict: bool = False,
+    generation_only: bool = False,
+    n_boot: int = 2000,
 ) -> dict:
+    """Run the bench. ``generation_only`` skips log-prob choice and Recursive Health (used by the multi-seed slice)."""
     dummy_reply = "The answer is 2."
     max_seq = model.config.max_seq_len if model is not None else 512
+    t_run0 = time.perf_counter()
+    timings: dict[str, float] = {}
 
     # Build Turn-1 / single-turn requests in flat order
     single_reqs: list[tuple[str, list[int]]] = []
@@ -562,9 +563,12 @@ def run_benchmark(
     cr_hits = sum(sum(x["hit"] for x in cr_details[c]) for c in cr_details)
     reasoning_score = (cr_hits / cr_total) * 100.0
 
+    timings["generation_and_scoring_s"] = round(time.perf_counter() - t_run0, 1)
+
     # 5. Fixed-answer 2-way log-prob forced choice (reported separately)
+    t_lp0 = time.perf_counter()
     choice_logprob: dict | None = None
-    if not dummy:
+    if not dummy and not generation_only:
         assert model is not None and tok is not None and device is not None
         lp_reqs: list[tuple[dict, str, list[int], str, str]] = []
 
@@ -620,9 +624,12 @@ def run_benchmark(
             },
         }
 
+    timings["logprob_choice_s"] = round(time.perf_counter() - t_lp0, 1)
+
     # 6. Recursive Health diagnostic
+    t_rh0 = time.perf_counter()
     rec_health: dict | None = None
-    if not dummy:
+    if not dummy and not generation_only:
         assert model is not None and tok is not None and device is not None
         loop_ppls: list[float] = []
         for k in range(1, model.config.num_loops + 1):
@@ -641,6 +648,8 @@ def run_benchmark(
         rec_health["norm_ratio_min"] = round(min(all_norm_ratios) if all_norm_ratios else 1.0, 3)
         rec_health["norm_ratio_max"] = round(max(all_norm_ratios) if all_norm_ratios else 1.0, 3)
 
+    timings["recursive_health_s"] = round(time.perf_counter() - t_rh0, 1)
+
     raw_scores: dict[str, float | None] = {
         "grounded_trust": grounded_score,
         "tool_calibration": tool_score,
@@ -651,7 +660,7 @@ def run_benchmark(
     core_score = sum(PILLAR_WEIGHTS[k] * v for k, v in raw_scores.items() if v is not None) / max(1e-6, active_w)
 
     stats = model.summary_stats() if model is not None else {"packed_kb": 0.0, "avg_binary_bpw": 0.0, "unique_trainable_params": 0}
-    return {
+    report = {
         "label": label,
         "bench_name": bench["name"],
         "bench_version": bench["version"],
@@ -715,9 +724,56 @@ def run_benchmark(
             "core_reasoning": cr_details,
         },
     }
+    if not generation_only:
+        report["stats"] = score_summary(report, strict=False, n_boot=n_boot)
+        if strict:
+            report["strict"] = score_summary(report, strict=True, n_boot=n_boot)
+    timings["total_s"] = round(time.perf_counter() - t_run0, 1)
+    report["timings"] = timings
+    return report
 
 
-def print_scorecard(report: dict, baseline: dict | None = None) -> None:
+def _print_paired(cmp: dict) -> None:
+    lo, hi = cmp["core_delta_ci95"]
+    verdict = "SIGNIFICANT" if cmp["significant_at_0.05"] else "not significant"
+    print(
+        f"  Paired vs {cmp['base_label']} ({cmp['scoring']}): core delta {cmp['core_delta']:+.1f} "
+        f"95% CI [{lo:+.1f}, {hi:+.1f}], p={cmp['p_bootstrap']:.3f} -> {verdict} at 0.05"
+    )
+    if cmp["low_overlap_warning"]:
+        print(
+            f"      WARNING: only {cmp['shared_items']}/{cmp['cur_items']} items are shared with the baseline "
+            f"(pillars with none: {cmp['pillars_without_shared_items'] or 'none'}); the delta covers shared items only."
+        )
+    for name, pr in cmp["pillars"].items():
+        if pr is None:
+            print(f"      {name:<18}: N/A in one report")
+            continue
+        print(
+            f"      {name:<18}: only-cur={pr['cur_only']:>3}  only-base={pr['base_only']:>3}  "
+            f"both={pr['both']:>3}  neither={pr['neither']:>3}  McNemar p={pr['mcnemar_p']:.3f}"
+        )
+
+
+def print_stats_block(summary: dict, title: str) -> None:
+    print(f"\n  {title}: CORE {summary['core_score']:5.1f}  95% CI {format_ci(summary['core_ci95'])}")
+    for name, pv in summary["pillars"].items():
+        if pv["score"] is None:
+            print(f"      {name:<18}:   N/A")
+        else:
+            print(f"      {name:<18}: {pv['score']:5.1f}  {format_ci(pv['ci95'])}")
+    subs = ", ".join(
+        f"{k}={v['acc']}% {format_ci(v['ci95'])}" for k, v in summary["subcategories"].items()
+    )
+    print(f"      sub-categories (Wilson 95%): {subs}")
+
+
+def print_scorecard(
+    report: dict,
+    baseline: dict | None = None,
+    strict: bool = False,
+    n_boot: int = 2000,
+) -> None:
     p = report["pillars"]
     cmp = compute_common_comparison(p, baseline["pillars"]) if baseline is not None else None
 
@@ -787,6 +843,77 @@ def print_scorecard(report: dict, baseline: dict | None = None) -> None:
             f"norm=[{rg['norm_ratio_min']}, {rg['norm_ratio_max']}])"
         )
 
+    stats = report.get("stats") or score_summary(report, strict=False, n_boot=n_boot)
+    print_stats_block(stats, "Confidence intervals (default scoring, bootstrap 95%)")
+    if strict:
+        strict_sum = report.get("strict") or score_summary(report, strict=True, n_boot=n_boot)
+        print_stats_block(strict_sum, "STRICT scoring (final-number math, no distractor, no degenerate)")
+    if baseline is not None and "details" in baseline:
+        print()
+        _print_paired(paired_compare(report, baseline, strict=False, n_boot=n_boot))
+        if strict:
+            _print_paired(paired_compare(report, baseline, strict=True, n_boot=n_boot))
+    ms = report.get("multi_seed")
+    if ms is not None:
+        print(
+            f"\n  Multi-seed slice ({ms['n_items']} items x {ms['n_seeds']} seeds, T={ms['temperature']}, "
+            f"max_new_tokens={ms['max_new_tokens']}): core {ms['core_mean']:.1f} +/- {ms['core_sd']:.1f} sd "
+            f"(per seed {ms['core_per_seed']}), item acc {ms['mean_item_acc']}% "
+            f"vs greedy {ms.get('greedy_item_acc_same_slice', 'n/a')}% on same slice, "
+            f"consistent on all seeds {ms['consistency_all_seeds']}%, solved by any seed {ms['solved_any_seed']}%"
+        )
+    tm = report.get("timings")
+    if tm:
+        print("  Timings (s): " + ", ".join(f"{k}={v}" for k, v in tm.items()))
+
+
+def run_multi_seed(
+    bench: dict,
+    greedy_report: dict,
+    model: LittleBitRecursiveLM,
+    tok: SimpleTokenizer,
+    device: torch.device,
+    n_seeds: int = 3,
+    temperature: float = 0.35,
+    top_k: int = 15,
+    max_new_tokens: int = 64,
+    slice_size: int = 100,
+    batch_size: int = 16,
+    strict: bool = False,
+) -> dict:
+    """Re-run a fixed ~100-item slice at deployment (chat.py) sampling settings over several seeds."""
+    t0 = time.perf_counter()
+    sub = select_multiseed_slice(bench, target=slice_size)
+    runs = []
+    for seed in range(n_seeds):
+        torch.manual_seed(1000 + seed)
+        runs.append(
+            run_benchmark(
+                sub,
+                label=f"{greedy_report['label']}-seed{seed}",
+                model=model,
+                tok=tok,
+                device=device,
+                temperature=temperature,
+                top_k=top_k,
+                max_new_tokens=max_new_tokens,
+                batch_size=batch_size,
+                generation_only=True,
+            )
+        )
+    agg = aggregate_multiseed(runs, greedy_report=greedy_report, strict=strict)
+    agg.update(
+        {
+            "temperature": temperature,
+            "top_k": top_k,
+            "max_new_tokens": max_new_tokens,
+            "seeds": [1000 + s for s in range(n_seeds)],
+            "item_ids": list(item_hit_map(runs[0])),
+            "elapsed_s": round(time.perf_counter() - t0, 1),
+        }
+    )
+    return agg
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run frozen LittleBit-Core-Bench v1.0")
@@ -802,12 +929,24 @@ def main() -> None:
     parser.add_argument("--dummy", action="store_true", help="Run the 'The answer is 2.' dummy baseline")
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--compare", type=Path, default=None)
+    parser.add_argument("--strict", action="store_true", help="Also report strict scoring (v1.0 default numbers unchanged)")
+    parser.add_argument("--n-boot", type=int, default=2000, help="Bootstrap resamples for confidence intervals")
+    parser.add_argument(
+        "--multi-seed",
+        type=int,
+        default=0,
+        metavar="N",
+        help="Opt-in: re-run a fixed ~100-item slice with N sampled seeds at chat.py settings (0 = off)",
+    )
+    parser.add_argument("--ms-temperature", type=float, default=0.35)
+    parser.add_argument("--ms-max-new-tokens", type=int, default=64)
+    parser.add_argument("--ms-size", type=int, default=100)
     args = parser.parse_args()
 
     bench = json.loads(args.bench.read_text(encoding="utf-8"))
     if args.dummy:
         label = args.label or "dummy-answer-2"
-        report = run_benchmark(bench, label=label, dummy=True)
+        report = run_benchmark(bench, label=label, dummy=True, strict=args.strict, n_boot=args.n_boot)
     else:
         if args.checkpoint is None or args.tokenizer is None:
             parser.error("--checkpoint and --tokenizer are required unless --dummy is set.")
@@ -831,10 +970,27 @@ def main() -> None:
             max_new_tokens=args.max_new_tokens,
             batch_size=args.batch_size,
             dummy=False,
+            strict=args.strict,
+            n_boot=args.n_boot,
         )
+        if args.multi_seed > 0:
+            report["multi_seed"] = run_multi_seed(
+                bench,
+                report,
+                model,
+                tok,
+                device,
+                n_seeds=args.multi_seed,
+                temperature=args.ms_temperature,
+                top_k=args.top_k,
+                max_new_tokens=args.ms_max_new_tokens,
+                slice_size=args.ms_size,
+                batch_size=args.batch_size,
+                strict=args.strict,
+            )
 
     baseline = json.loads(args.compare.read_text(encoding="utf-8")) if args.compare else None
-    print_scorecard(report, baseline=baseline)
+    print_scorecard(report, baseline=baseline, strict=args.strict, n_boot=args.n_boot)
 
     if args.out is not None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
