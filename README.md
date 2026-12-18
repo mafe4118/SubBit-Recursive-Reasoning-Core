@@ -82,6 +82,18 @@ PROGRESS.md                  # Full chronological research & engineering log
 
 ---
 
+## Pretrained Checkpoints (GitHub Releases)
+
+Download the `v0.9` reference checkpoints (`d_model=512, n_blocks=2, K=4`, `6.2M` core params) from [Releases (`v0.9`)](https://github.com/mafe4118/SubBit-Recursive-Reasoning-Core/releases/tag/v0.9) and extract into the repository root:
+
+| Archive | Description | Packed Core | `Core-Bench v1.0` |
+| :--- | :--- | :---: | :---: |
+| `littlebit-v9-0.75bpw.zip` | `v9` `0.75 BPW` (`300M` Distill QAT + `4k` SFT) + `tokenizer.json` | **`658 KB`** | **`40.8 / 100`** (`97.0%` Search F1) |
+| `littlebit-v9-fp32.zip` | `v9` `32.0 BPW` FP32 (`500M` pretrain + `4k` SFT) + `tokenizer.json` | `24.3 MB` | `37.7 / 100` (`97.0%` Search F1) |
+| `littlebit-v9-fp32-base-500m.zip` | Raw `500M`-token pre-SFT FP32 base (`val_ppl=21.27`) + `tokenizer.json` | `24.3 MB` | Pre-SFT base (`100/100` Rec. Health) |
+
+---
+
 ## Quickstart
 
 ### Run the Test Suite (26 Tests)
