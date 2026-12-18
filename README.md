@@ -84,7 +84,7 @@ PROGRESS.md                  # Full chronological research & engineering log
 
 ## Pretrained Checkpoints (GitHub Releases)
 
-Download the `v0.9` reference checkpoints (`d_model=512, n_blocks=2, K=4`, `6.2M` core params) from [Releases (`v0.9`)](https://github.com/mafe4118/SubBit-Recursive-Reasoning-Core/releases/tag/v0.9) and extract into the repository root:
+Download the `v0.9` reference checkpoints (`d_model=512, n_blocks=2, K=4`, `6.2M` core params) from [Releases (`V0.9`)](https://github.com/mafe4118/SubBit-Recursive-Reasoning-Core/releases/tag/V0.9) and extract into the repository root:
 
 | Archive | Description | Packed Core | `Core-Bench v1.0` |
 | :--- | :--- | :---: | :---: |
