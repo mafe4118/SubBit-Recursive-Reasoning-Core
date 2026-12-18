@@ -405,6 +405,35 @@ def build_diverse_search_examples(seed: int = 42) -> list[tuple[str, str]]:
         pairs.append((f"Is the {prod} worth buying?", f"{prod} reviews"))
         pairs.append((f"What are the specs of the {prod}?", f"{prod} specifications"))
 
+    # Verbatim entity-copy search pairs (people, historical figures, events, landmarks)
+    # Prevents query hallucination on "Who is <person>?" / "Tell me about <topic>" prompts.
+    notable_people = [
+        "Albert Einstein", "Marie Curie", "Isaac Newton", "Nikola Tesla", "Ada Lovelace",
+        "Alan Turing", "Charles Darwin", "Galileo Galilei", "Leonardo da Vinci", "Aristotle",
+        "Cleopatra", "Julius Caesar", "Napoleon Bonaparte", "Winston Churchill", "Abraham Lincoln",
+        "Nelson Mandela", "Mahatma Gandhi", "Martin Luther King Jr.", "Rosa Parks", "Joan of Arc",
+        "William Shakespeare", "Wolfgang Amadeus Mozart", "Ludwig van Beethoven", "Frida Kahlo",
+        "Vincent van Gogh", "Pablo Picasso", "Amelia Earhart", "Neil Armstrong", "Yuri Gagarin",
+        "Stephen Hawking", "Richard Feynman", "Carl Sagan", "Jane Goodall", "Katherine Johnson",
+        "Grace Hopper", "Tim Berners-Lee", "Linus Torvalds", "Hayao Miyazaki", "Shigeru Miyamoto",
+        "Hideo Kojima", "J. R. R. Tolkien", "Agatha Christie", "Mary Shelley", "George Orwell",
+    ]
+    notable_events_places = [
+        "World War I", "World War II", "The Cold War", "The Renaissance", "The Industrial Revolution",
+        "Apollo 11", "The French Revolution", "The Roman Empire", "The Silk Road", "The Space Race",
+        "Machu Picchu", "The Great Wall of China", "Angkor Wat", "Petra", "Stonehenge",
+        "Mount Kilimanjaro", "The Mariana Trench", "Yellowstone National Park", "The Serengeti",
+        "Chernobyl disaster", "Fall of the Berlin Wall", "Magna Carta", "Treaty of Versailles",
+    ]
+    for person in notable_people:
+        pairs.append((f"Who is {person}?", person))
+        pairs.append((f"Who was {person}?", person))
+        pairs.append((f"Tell me about {person}.", person))
+    for topic in notable_events_places:
+        pairs.append((f"What is {topic}?", topic))
+        pairs.append((f"What happened in {topic}?", topic))
+        pairs.append((f"Tell me about {topic}.", topic))
+
     pairs.extend(awards_and_events)
 
     filtered: list[tuple[str, str]] = []
@@ -420,7 +449,59 @@ def build_diverse_search_examples(seed: int = 42) -> list[tuple[str, str]]:
 
     rng = random.Random(seed)
     rng.shuffle(filtered)
-    return filtered[:1200]
+    return filtered[:1800]
+
+
+def build_inline_grounded_examples(max_examples: int = 500, seed: int = 42) -> list[tuple[str, str]]:
+    """Generate plain inline grounded QA (no Context:/Question: prefix) so the model reads facts from normal chat."""
+    rng = random.Random(seed + 313)
+    names = [
+        "Aiden", "Clara", "Mateo", "Nadia", "Soren", "Keiko", "Tariq", "Freya",
+        "Lukas", "Priya", "Devon", "Yuki", "Omar", "Elise", "Bram", "Zara",
+        "Hector", "Ines", "Rohan", "Tessa", "Kamil", "Mina", "Gideon", "Sora",
+    ]
+    colors = ["red", "blue", "green", "yellow", "silver", "orange", "purple", "black", "white", "gold"]
+    items = ["bicycle", "backpack", "jacket", "skateboard", "notebook", "umbrella", "helmet", "scarf", "lantern", "kayak"]
+    pets = ["cat", "dog", "parrot", "rabbit", "turtle", "hamster", "ferret", "goldfish"]
+    cities = ["Lisbon", "Oslo", "Kyoto", "Prague", "Vienna", "Dublin", "Zurich", "Athens", "Seoul", "Ottawa"]
+
+    examples: list[tuple[str, str]] = []
+    seen_q: set[str] = set()
+    attempts = 0
+    while len(examples) < max_examples and attempts < max_examples * 8:
+        attempts += 1
+        n1, n2 = rng.sample(names, 2)
+        kind = attempts % 4
+        if kind == 0:
+            c1, c2 = rng.sample(colors, 2)
+            i1, i2 = rng.sample(items, 2)
+            ask_second = (attempts // 4) % 2 == 0
+            target_n, target_c, target_i = (n2, c2, i2) if ask_second else (n1, c1, i1)
+            q = f"{n1} has a {c1} {i1} and {n2} has a {c2} {i2}. What color is {target_n}'s {target_i}?"
+            a = f"{target_n}'s {target_i} is {target_c}."
+        elif kind == 1:
+            p1, p2 = rng.sample(pets, 2)
+            ask_second = (attempts // 4) % 2 == 0
+            target_n, target_p = (n2, p2) if ask_second else (n1, p1)
+            q = f"{n1} adopted a {p1}, while {n2} adopted a {p2}. Which pet did {target_n} adopt?"
+            a = f"{target_n} adopted a {target_p}."
+        elif kind == 2:
+            ct1, ct2 = rng.sample(cities, 2)
+            ask_second = (attempts // 4) % 2 == 0
+            target_n, target_ct = (n2, ct2) if ask_second else (n1, ct1)
+            q = f"{n1} moved to {ct1} last year and {n2} moved to {ct2}. Which city did {target_n} move to?"
+            a = f"{target_n} moved to {target_ct}."
+        else:
+            c1, c2 = rng.sample(colors, 2)
+            i1 = rng.choice(items)
+            q = f"Earlier {n1} carried a {c1} {i1}, but later swapped it for a {c2} {i1}. What color is {n1}'s {i1} now?"
+            a = f"{n1}'s {i1} is {c2} now."
+        low = q.lower()
+        if low in seen_q:
+            continue
+        seen_q.add(low)
+        examples.append((q, a))
+    return examples
 
 
 def build_multi_turn_recall_examples(max_examples: int = 600, seed: int = 42) -> list[list[tuple[str, str]]]:
@@ -615,12 +696,27 @@ def build_math_examples(max_examples: int = 3000, seed: int = 42) -> list[tuple[
             if (a + b) % 5 == 0:
                 continue
             qt, at = rng.choice(add_templates)
-            _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a + b))
+            c = a + b
+            if a >= 10 and b >= 10:
+                a_t, a_o = (a // 10) * 10, a % 10
+                b_t, b_o = (b // 10) * 10, b % 10
+                t_sum, o_sum = a_t + b_t, a_o + b_o
+                ans = f"{a_t} + {b_t} = {t_sum}, and {a_o} + {b_o} = {o_sum}. {t_sum} + {o_sum} = {c}. So {a} + {b} = {c}."
+            else:
+                ans = at.format(a=a, b=b, c=c)
+            _add(qt.format(a=a, b=b), ans)
         elif kind == 1:
             a = rng.randint(5, 120)
             b = rng.randint(1, a)
             qt, at = rng.choice(sub_templates)
-            _add(qt.format(a=a, b=b), at.format(a=a, b=b, c=a - b))
+            c = a - b
+            if a >= 10 and b >= 10:
+                b_t, b_o = (b // 10) * 10, b % 10
+                mid = a - b_t
+                ans = f"{a} - {b_t} = {mid}, and {mid} - {b_o} = {c}. So {a} - {b} = {c}."
+            else:
+                ans = at.format(a=a, b=b, c=c)
+            _add(qt.format(a=a, b=b), ans)
         elif kind == 2:
             a = rng.randint(2, 20)
             b = rng.randint(2, 20)
@@ -730,11 +826,12 @@ def prepare_v8_sft_dataset(
         encoded.append(enc)
         return True
 
-    # 1. SQuAD v2 grounded reading comprehension (answerable + unanswerable abstention/search)
+    # 1. SQuAD v2 grounded reading comprehension (answerable + unanswerable + mismatched off-topic rejection)
+    squad_pool_for_mismatch: list[tuple[str, str]] = []
     try:
         squad_ans = 0
         squad_unans = 0
-        max_unans = max_squad // 4
+        max_unans = max_squad // 3
         try:
             ds_sq = load_dataset("rajpurkar/squad_v2", split="train", streaming=True)
         except Exception:
@@ -756,14 +853,20 @@ def prepare_v8_sft_dataset(
                 ans = ans_list[0].strip()
                 if not ans:
                     continue
-                # Mix natural full-sentence grounded answers with concise spans so replies aren't robotic
+                if len(squad_pool_for_mismatch) < 2500 and len(ctx) <= 700:
+                    squad_pool_for_mismatch.append((ctx, q))
+                # Natural varied grounded answers (removed robotic "According to the passage, it is ...")
                 if squad_ans % 3 == 0:
-                    ans_text = f"Based on the context, the answer is {ans}."
+                    ans_text = f"Based on the provided information, the answer is {ans}."
                 elif squad_ans % 3 == 1:
-                    ans_text = f"According to the passage, it is {ans}."
+                    ans_text = f"The answer is {ans}."
                 else:
                     ans_text = ans
-                enc = _encode_grounded_pair(ctx, q, ans_text, tok, max_seq_len=max_seq_len)
+                # Mix 35% plain inline QA (no Context:/Question: prefix) so normal chat prompts work too
+                if squad_ans % 3 == 2 and len(ctx) <= 500:
+                    enc = _encode_chat_turns([(f"{ctx}\n\n{q}", ans_text)], tok, max_seq_len=max_seq_len)
+                else:
+                    enc = _encode_grounded_pair(ctx, q, ans_text, tok, max_seq_len=max_seq_len)
                 if enc is not None:
                     seen.add(key)
                     encoded.append(enc)
@@ -774,7 +877,7 @@ def prepare_v8_sft_dataset(
                 if squad_unans % 2 == 0:
                     ans = "I cannot find the answer in the provided context."
                 else:
-                    ans = f"I cannot find that in the provided context. {SEARCH_START}{q.rstrip('?')}{SEARCH_END}"
+                    ans = f"The provided context does not contain that information. {SEARCH_START}{q.rstrip('?')}{SEARCH_END}"
                 enc = _encode_grounded_pair(ctx, q, ans, tok, max_seq_len=max_seq_len)
                 if enc is not None:
                     seen.add(key)
@@ -783,7 +886,28 @@ def prepare_v8_sft_dataset(
     except Exception as exc:
         print(f"Warning: skipping SQuAD stream ({exc})")
 
-    # 1b. Dolly-15k grounded context QA (natural full-sentence answers from paragraphs)
+    # 1a. Synthetic mismatched/off-topic search-context rejection (prevents blind extraction from wrong articles)
+    if len(squad_pool_for_mismatch) >= 40:
+        mismatch_rng = random.Random(seed + 505)
+        n_pool = len(squad_pool_for_mismatch)
+        mismatch_replies = [
+            "The provided context does not contain information to answer that question.",
+            "I could not find relevant information about that in the provided context.",
+            "That question is not answered by the provided passage.",
+        ]
+        mismatch_added = 0
+        for idx in range(min(1000, n_pool)):
+            ctx_a = squad_pool_for_mismatch[idx][0]
+            q_b = squad_pool_for_mismatch[(idx + 17) % n_pool][1]
+            if q_b.lower() in held_out_prompts:
+                continue
+            reply = mismatch_replies[idx % len(mismatch_replies)]
+            enc = _encode_grounded_pair(ctx_a, q_b, reply, tok, max_seq_len=max_seq_len)
+            if enc is not None:
+                encoded.append(enc)
+                mismatch_added += 1
+
+    # 1b. Dolly-15k grounded context QA (natural full-sentence answers; 40% inline, 60% Context: format)
     try:
         dolly_added = 0
         ds_dolly = load_dataset("databricks/databricks-dolly-15k", split="train", streaming=True)
@@ -800,13 +924,20 @@ def prepare_v8_sft_dataset(
             key = ("dolly_ctx", ctx[:80].lower(), inst.lower())
             if key in seen:
                 continue
-            enc = _encode_grounded_pair(ctx, inst, resp, tok, max_seq_len=max_seq_len)
+            if dolly_added % 5 < 2 and len(ctx) <= 500:
+                enc = _encode_chat_turns([(f"{ctx}\n\n{inst}", resp)], tok, max_seq_len=max_seq_len)
+            else:
+                enc = _encode_grounded_pair(ctx, inst, resp, tok, max_seq_len=max_seq_len)
             if enc is not None:
                 seen.add(key)
                 encoded.append(enc)
                 dolly_added += 1
     except Exception as exc:
         print(f"Warning: skipping Dolly context stream ({exc})")
+
+    # 1c. Plain inline grounded facts (no Context:/Question: tags)
+    for q, a in build_inline_grounded_examples(max_examples=500, seed=seed):
+        _add_turns([(q, a)])
 
     # 2. Capped SmolTalk everyday-conversations
     smol_added = 0

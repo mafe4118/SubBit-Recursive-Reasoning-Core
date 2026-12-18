@@ -193,3 +193,45 @@ def test_recursive_health_penalizes_regressions() -> None:
 
     unstable = compute_recursive_health([176.0, 116.0, 102.0, 98.0], [5.0, 5.0])
     assert unstable["score"] == 0.0
+
+
+def test_v10_1_sft_upgrades_zero_overlap() -> None:
+    import json
+    from pathlib import Path
+
+    from src.streaming_data import (
+        build_diverse_search_examples,
+        build_inline_grounded_examples,
+        build_math_examples,
+    )
+    from src.tokenizer import SEARCH_END, SEARCH_START
+
+    bench = json.loads(Path("benchmarks/littlebit_core_bench.json").read_text(encoding="utf-8"))
+    bench_prompts: set[str] = set()
+    for cat in bench["grounded_trust"].values():
+        for it in cat:
+            bench_prompts.add(it["question"].strip().lower())
+    for cat in bench["tool_calibration"].values():
+        for it in cat:
+            bench_prompts.add(it["prompt"].strip().lower())
+    for it in bench["multi_turn_memory"]:
+        bench_prompts.add(it["turn1"].strip().lower())
+        bench_prompts.add(it["turn2"].strip().lower())
+    for cat in bench["core_reasoning"].values():
+        for it in cat:
+            bench_prompts.add(it["prompt"].strip().lower())
+
+    search_pairs = build_diverse_search_examples(seed=42)
+    assert any(q.startswith("Who is ") and ans == f"{SEARCH_START}{q[7:-1]}{SEARCH_END}" for q, ans in search_pairs)
+    for q, _ in search_pairs:
+        assert q.strip().lower() not in bench_prompts
+
+    inline_pairs = build_inline_grounded_examples(max_examples=500, seed=42)
+    assert len(inline_pairs) == 500
+    for q, a in inline_pairs:
+        assert "Context:" not in q and "Question:" not in q
+        assert q.strip().lower() not in bench_prompts
+        assert len(a) > 5
+
+    math_pairs = build_math_examples(max_examples=500, seed=42)
+    assert any(" and " in a and "So " in a for _, a in math_pairs)
