@@ -18,22 +18,25 @@ In a single-seed 300-step ablation at `0.50 BPW` (`70.4 KB` core):
 ### 2. Sub-1-Bit Compression Preserves Relative Recursive Refinement (With an Absolute PPL Gap)
 After **37× compression** (`24.3 MB` FP32 → **`657.92 KB`** at `0.7499` binary BPW), Loop 1 → Loop 4 perplexity on held-out benchmark passages still dropped strictly monotonically by **`-48.4%`** (`228.34 → 117.77`, `100.0 / 100` pre-SFT Recursive Health), compared to FP32's **`-41.2%`** relative drop (`108.71 → 63.96`). However, **absolute perplexity remains substantially worse** at `0.75 BPW` (`117.77` vs `63.96` on benchmark passages; `37.55` vs `21.27` on `val_tokens`).
 
-### 3. `0.75 BPW` vs `32.0 BPW` Comparison (`v9`)
-To investigate whether sub-1-bit compression or parameter count (`d_model=512, n_blocks=2` = `6.2M` core params) was the main driver of open-ended fluency limits, we ran the same 500M FP32 base and 4k SFT recipe with and without Stage 2 `0.75 BPW` compression on our frozen, zero-overlap 420-question benchmark (**LittleBit-Core-Bench v1.0**):
+### 3. `0.75 BPW` vs `32.0 BPW` Comparison Across Two Scales (`v9` & `v10`)
+To test whether sub-1-bit compression or parameter count drives downstream quality, we evaluated both `v9` (`512×2`, `6.2M` core params, `500M` pretrain) and `v10` (`768×6`, `42.5M` unique / `170M` effective core params, `1.0B` pretrain) with and without Stage 2 `0.75 BPW` Self-Distillation QAT on our frozen, zero-overlap 420-question benchmark (**LittleBit-Core-Bench v1.0**), reporting 95% bootstrap CIs and `--strict` scores via `scripts/rescore.py`:
 
-| Model | Core Size & BPW | Core Score | Grounded Trust | Name-Swap (Common / Made-Up) | Tool Calibration (`F1`) | Multi-Turn Memory | Core Reasoning | 2-Way Log-Prob Acc |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| `dummy` (`"The answer is 2."`) | `0 KB` | `0.0` | `0.0` | `0% / 0%` | `0.0` (`0%`) | `0.0` | `0.0` | `N/A` |
-| `v7-local` (16M tok, DirectML) | `390 KB` (`0.75`) | `10.2` *(3p)* | `20.8` | `44% / 36%` | `N/A` | `2.0` | `2.0` | `74.9%` |
-| `v8-500M` (CE QAT + old SFT) | `658 KB` (`0.75`) | `14.8` | `33.3` | `60% / 68%` | `3.5` (`0%`) | `2.0` | `8.0` | `77.0%` |
-| **`v9-0.75BPW` (300M Distill QAT + fixed SFT)** | **`658 KB` (`0.75`)** | **`40.8`** | **`48.3`** | **`84% / 96%`** | `78.5` (**`97.0%`**) | **`22.0`** | **`15.0`** | **`77.6%`** |
-| `v9-FP32` (same 500M + same SFT, no QAT) | `24,320 KB` (`32.0`) | `37.7` | `43.3` | `60% / 72%` | **`82.0`** (**`97.0%`**) | **`22.0`** | `7.0` | `76.7%` |
-| `v10` (`768×6`, `K=4`, `1.0B` tok — *training*) | `~4.5 MB` (`0.75`) | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* | *TBD* |
+| Model | Core Size & BPW | Core Score (`95% CI`) | Strict Core | Grounded Trust | Name-Swap (Common / Made-Up) | Tool Calibration (`F1`) | Multi-Turn Memory | Core Reasoning | 2-Way LP | Rec. Health |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `dummy` (`"The answer is 2."`) | `0 KB` | `0.0` | `0.0` | `0.0` | `0% / 0%` | `0.0` (`0%`) | `0.0` | `0.0` | `N/A` | `N/A` |
+| `v7-local` (16M tok, DirectML) | `390 KB` (`0.75`) | `10.2 [7.0, 13.6]` *(3p)* | `10.2` | `20.8` | `44% / 36%` | `N/A` | `2.0` | `2.0` | `74.9%` | `77.1` |
+| `v8-500M` (CE QAT + old SFT) | `658 KB` (`0.75`) | `14.8 [11.5, 18.1]` | `14.8` | `33.3` | `60% / 68%` | `3.5` (`0%`) | `2.0` | `8.0` | `77.0%` | `0.0` |
+| `v9-FP32` (500M + 4k SFT, no QAT) | `24.3 MB` (`32.0`) | `37.7 [33.9, 41.7]` | `37.5` | `43.3` | `60% / 72%` | `82.0` (`97.0%`) | `22.0` | `7.0` | `76.7%` | `0.0` |
+| `v9-0.75BPW` (300M QAT + 4k SFT) | `658 KB` (`0.75`) | `40.8 [36.7, 44.7]` | `40.8` | `48.3` | `84% / 96%` | `78.5` (`97.0%`) | `22.0` | `15.0` | **`77.6%`** | `0.0` |
+| `v10-FP32` (1B + 1.5k SFT1, no QAT) | `162 MB` (`32.0`) | `44.6 [40.4, 49.0]` | `44.2` | `46.7` | `64% / 60%` | **`86.5`** (**`99.0%`**) | `30.0` | **`20.0`** | `74.0%` | **`77.4`** |
+| `v10-FP32-SFT2` (SFT2 ablation) | `162 MB` (`32.0`) | `44.7 [40.7, 48.8]` | `44.4` | **`52.5`** | `64% / 72%` | `82.5` (`98.0%`) | `30.0` | `12.0` | `75.5%` | `78.5` |
+| **`v10-0.75BPW` (300M QAT + 1.5k SFT1)** | **`4.19 MB` (`0.75`)** | **`44.9 [40.6, 49.0]`** | **`44.7`** | **`52.5`** | **`96% / 88%`** | `81.5` (`98.0%`) | **`31.0`** | `16.0` | `75.5%` | `22.6` |
 
-**Takeaway**: At **37× smaller core size**, `v9-0.75BPW` scored `40.8` vs `v9-FP32`'s `37.7` (with identical `97.0%` search F1 and `22.0` multi-turn memory). This is a **single-seed** comparison and is **not** fully token-matched (`v9-0.75BPW` received `+300M` extra self-distillation tokens during Stage 2 QAT, whereas `v9-FP32` went straight from 500M pretrain to SFT). Even so, the fact that full 32-bit FP32 still drifted in open-ended chat and scored `0%` on arithmetic strongly **suggests** that parameter count (`6.2M` core params) — not just `0.75 BPW` compression — is a primary bottleneck. This motivated scaling `v10` to `d_model=768, n_blocks=6, K=4` (`~42.5M` unique / `~170M` effective core params, `~4.5 MB` packed at `0.75 BPW`).
+**Takeaway**: Across **two independent scales**, `0.75 BPW` Self-Distillation QAT reached statistical parity with its FP32 counterpart at **37×–38.7× smaller core size** (`v10-0.75BPW` `4.19 MB` vs `v10-FP32` `162 MB`: paired delta **`+0.2 [-4.4, +4.8], p=0.941`**; strict `+0.4 [-4.1, +4.9], p=0.838`). Scaling from `v9` to `v10` improved raw language modeling sharply (`val_ppl=26.73` on 16k vocab vs `37.55` on 8k vocab; `5/8` closed-book concepts) and moved Core by **`+4.1 [-0.2, +8.1], p=0.060`** (borderline on v1.0). Both comparisons are single-seed and not token-matched (`0.75 BPW` received `+300M` extra self-distillation tokens during Stage 2 QAT).
 
-### 4. SFT Recursive Regression Discovery
-Running chat SFT with `deep_supervision_weight=0.0` and no prose replay caused Loops 3 & 4 to regress on general English prose (`Recursive Health: 100.0 → 0.0`, `17.1%` regression). Enabling `deep_sup=0.2` + `15%` general prose replay cut regression `5.5×` (`17.1% → 3.1%`) and kept `val_tokens` strictly monotonic; capping SFT at ~2–3 epochs (`1,500` steps) prevents late-epoch overfitting.
+### 4. SFT Recursive Regression & SFT2 Ablation
+- **Fixing SFT Recursive Collapse**: Running chat SFT with `deep_supervision_weight=0.0` and no prose replay crashed `Recursive Health` (`100.0 → 0.0`, `17.1%` regression). Enabling `deep_sup=0.2` + `15%` general prose replay and capping SFT at `1,500` steps (~2–3 epochs) restored `v10-FP32` post-SFT Recursive Health to **`77.4 / 100`** (`0.0%` regression) and kept `v10-0.75BPW` strictly monotonic on the 500k `val_tokens` prose shard (`[43.25 → 35.37 → 34.79 → 34.78]`), with only a tiny `+1.4%` Loop 4 tick on the 12-sentence benchmark probe.
+- **SFT2 Trade-off Ablation (`v10-FP32-SFT2`)**: Adding inline grounded QA, natural phrasing, mismatched-context rejection, verbatim entity-copy `<|search|>`, and 2-digit place-value scratchpads lifted invented-fact grounding **`46.7% → 66.7%`**, but diluted reasoning/instruction data within 1,500 steps (`Core Reasoning: 20.0 → 12.0`, McNemar `p=0.035`), leaving Core tied (`44.7` vs `44.6`, `p=0.96`). We therefore keep SFT1 for the `v0.10` baseline pair and save a rebalanced SFT3 + `<|calc|>` tool routing for `v11`.
 
 ### 5. AMD RX 6600 DirectML Engineering Notes
 Practical `torch-directml` workarounds verified by unit tests in `tests/`:
@@ -52,7 +55,8 @@ Practical `torch-directml` workarounds verified by unit tests in `tests/`:
 | **v8** | `512 × 2 × 4` (`8k` vocab) | `FineWeb-Edu` (70%) + `SimpleWiki` (20%) + `SmolTalk` (10%), **`500M` tok** | `100M` tok CE QAT + `3k` SFT | 2× NVIDIA T4 (FP16 AMP) | `658 KB` (`0.75 BPW`) |
 | **v9 (`0.75 BPW`)** | `512 × 2 × 4` (`8k` vocab) | Same **`500M` tok** FP32 teacher | **`300M` tok** Self-Distillation QAT (`α=0.5`) + `4k` Upgraded SFT (SQuAD v2, GSM8K, `<\|search\|>`, multi-turn, 15% prose replay) | 2× NVIDIA T4 (FP16 AMP) | **`658 KB`** (`0.75 BPW`) |
 | **v9 (`FP32` A/B)** | `512 × 2 × 4` (`8k` vocab) | Same **`500M` tok** FP32 base | Skipped QAT + identical `4k` SFT | 2× NVIDIA T4 (FP16 AMP) | `24.3 MB` (`32.0 BPW`) |
-| **v10** *(in progress)* | `768 × 6 × 4` (`16k` vocab, `~170M` eff.) | `FineWeb-Edu` + `SimpleWiki` + `SmolTalk`, **`1.0B` tok** | **`300M` tok** Self-Distillation QAT + `1.5k` Clean SFT (Dolly + SQuAD sentence QA + entity `<\|search\|>`) | NVIDIA L4 (BF16 AMP) | `~4.5 MB` (`0.75 BPW`) |
+| **v10 (`0.75 BPW`)** | `768 × 6 × 4` (`16k` vocab, `~170M` eff.) | `FineWeb-Edu` + `SimpleWiki` + `SmolTalk`, **`1.0B` tok** (`val_ppl=15.36`) | **`300M` tok** Self-Distillation QAT (`val_ppl=26.73`) + `1.5k` Clean SFT1 | NVIDIA L4 (BF16 AMP) | **`4.19 MB`** (`0.75 BPW`) |
+| **v10 (`FP32` A/B + SFT2)** | `768 × 6 × 4` (`16k` vocab, `~170M` eff.) | Same **`1.0B` tok** FP32 base | Skipped QAT + `1.5k` SFT1 (and `1.5k` SFT2 ablation) | 2× NVIDIA T4 (FP16 AMP) | `162 MB` (`32.0 BPW`) |
 
 ---
 
@@ -66,17 +70,20 @@ src/
   model.py            # LittleBitRecursiveLM, progressive deep supervision, FP32->LittleBit conversion
   streaming_data.py   # Resilient HF streaming pretrain + SQuAD v2/Dolly/SmolTalk/GSM8K/Search SFT
   web_search.py       # Zero-API-key DuckDuckGo Instant + Wikipedia REST search for <|search|>
+  prompting.py        # Token-budgeted multi-turn chat prompt encoder
+  bench_stats.py      # Wilson & bootstrap 95% CIs, paired McNemar/bootstrap tests, strict rules
   tokenizer.py        # Byte-level BPE tokenizer with <|search|> / <|context|> preservation
 scripts/
   train_kaggle.py     # Multi-stage CUDA trainer (DDP, BF16/FP16 AMP, Self-Distillation QAT, SFT)
-  benchmark.py        # Frozen LittleBit-Core-Bench v1.0 runner (420 items, 0 training overlap)
+  benchmark.py        # Frozen LittleBit-Core-Bench v1.0 runner (420 items, --strict, --multi-seed)
+  rescore.py          # Offline re-scorer for saved benchmark JSONs (95% CIs, strict, paired tests)
   generate_core_bench.py # Deterministic generator for benchmarks/littlebit_core_bench.json
-  chat.py             # Interactive CLI with --web-search, /search, and --show-loops
+  chat.py             # Interactive CLI with --web-search, /search, multi-turn history, --show-loops
   eval_gen.py         # Held-out generation checks (concepts, grounded, tools, math)
 benchmarks/
   littlebit_core_bench.json  # Frozen v1.0 benchmark (420 items, verified 0 overlap)
-  results/                   # Saved JSON benchmark reports (dummy, v7, v8, v9, v9-fp32)
-tests/                       # 26 unit tests (DirectML parity, causal mask, retries, 0-overlap, web search)
+  results/                   # Saved JSON benchmark reports (dummy, v7, v8, v9, v10)
+tests/                       # 49 unit tests (DirectML, stats/CIs, prompting, retries, 0-overlap, search)
 PROGRESS.md                  # Full chronological research & engineering log
 ```
 
@@ -96,7 +103,7 @@ Download the `v0.9` reference checkpoints (`d_model=512, n_blocks=2, K=4`, `6.2M
 
 ## Quickstart
 
-### Run the Test Suite (26 Tests)
+### Run the Test Suite (49 Tests)
 ```bash
 pytest -q tests/
 ```
@@ -122,19 +129,17 @@ python scripts/benchmark.py \
 ---
 
 ## Limitations
-- **Single-seed runs & small ablations**: `LoopCheck` (`2.43` vs `2.55` PPL) and `v9` (`0.75 BPW` vs `FP32`) are single-seed experiments; `v9-0.75BPW` also saw `+300M` extra self-distillation tokens during Stage 2 QAT compared to `v9-FP32`.
-- **Absolute perplexity gap under compression**: Even after `300M` distilled QAT tokens, `0.75 BPW` (`37.55` val PPL / `117.77` benchmark-passage PPL) remains substantially behind FP32 (`21.27` / `63.96`) in raw language-modeling perplexity.
-- **0% arithmetic accuracy**: Every checkpoint through `v9` (including `v9-FP32`) scored `0 / 40` on `LittleBit-Core-Bench v1.0` arithmetic and `0 / 10` on held-out addition.
-- **Post-SFT recursive regression**: While `deep_sup=0.2` + `15%` prose replay kept `val_tokens` strictly monotonic during `v9` SFT and cut benchmark-passage regression `5.5×` (`17.1% → 3.1%`), post-SFT `Recursive Health` on the 12 short benchmark passages still scored `0.0 / 100` (`loop_ppls=[141.6, 131.6, 135.5, 135.7]`).
-- **Open-ended fluency at `6.2M` core params**: Both `v9-0.75BPW` and `v9-FP32` still hallucinate or drift in unconstrained English chat, motivating the `v10` scale-up (`~42.5M` unique / `~170M` effective core params).
+- **Single-seed runs & token asymmetry**: `LoopCheck` (`2.43` vs `2.55` PPL) and both `v9`/`v10` (`0.75 BPW` vs `FP32`) are single-seed experiments; the `0.75 BPW` checkpoints also received `+300M` extra self-distillation tokens during Stage 2 QAT compared to the FP32 controls.
+- **Absolute perplexity gap under compression**: Even after `300M` distilled QAT tokens, `0.75 BPW` trails FP32 in raw language-modeling perplexity (`v9`: `37.55` vs `21.27`; `v10`: `26.73` vs `15.36` on `val_tokens`).
+- **Near-zero closed-book arithmetic**: `v9` scored `0/40` and `v10` scored `0/40` (`0.75 BPW`) to `1/40` (`FP32`) on benchmark arithmetic; BPE multi-digit tokenization and 2-digit scratchpad errors point toward explicit `<|calc|>` tool routing for `v11`.
+- **Small benchmark sample size & SFT trade-offs**: On 420 items, `v10-0.75BPW` (`44.9 [40.6, 49.0]`) vs `v9-0.75BPW` (`40.8 [36.7, 44.7]`) is borderline (`+4.1, p=0.060`), and `v10-FP32-SFT2` showed that adding grounded data without rebalancing reasoning data trades off Core Reasoning (`20 → 12`, `p=0.035`). See [docs/BENCHMARK_V2_PLAN.md](docs/BENCHMARK_V2_PLAN.md) for the planned v2 practical benchmark.
 
 ---
 
 ## Roadmap
-- **Phase 1–3** *(Done)*: `LittleBitLinear` (`0.75 BPW`), `LoopCheck`, native `K=4` recursive thinking, frozen `LittleBit-Core-Bench v1.0`, live zero-key `--web-search`, and `0.75 BPW` vs `FP32` comparison.
-- **v10** *(In Progress on NVIDIA L4 BF16)*: Scale core to `d_model=768, n_blocks=6, K=4` (`~170M` effective params → `~4.5 MB` packed at `0.75 BPW`) on `1.0B` tokens + 300M Self-Distillation QAT + 1.5k clean SFT.
-- **Phase 4** *(Next)*: Clone `RecursiveExpertBlock` (`clone_as_expert()`) into specialized `~4.5 MB` domain experts (General Chat, Math/Logic, Grounded/Search, LittleBit Lab Copilot) behind a lightweight router.
-- **Phase 5** *(Future)*: 1-bit bit-packed inference exporter (`~4.5 MB` core + INT8 vocab) for offline Android / PWA (WebAssembly/WebGPU) deployment.
+- **Phase 1–3 & `v10`** *(Done)*: `LittleBitLinear` (`0.75 BPW`), `LoopCheck`, native `K=4` recursive thinking, frozen `LittleBit-Core-Bench v1.0` + statistical rescorer (`95% CIs` & paired tests), live zero-key `--web-search`, token-budgeted multi-turn memory, and `0.75 BPW` vs `FP32` parity replicated at both `658 KB` (`v9`) and `4.19 MB` (`v10`).
+- **Phase 4 / `v11`** *(Next)*: Benchmark v2 (end-to-end mocked search, long noisy contexts, efficiency harness), generalized `<|tool|>` calling (`<|search|>`, `<|calc|>`, MCP/UI actions) + OpenAI-compatible local server, and cloning `RecursiveExpertBlock` (`clone_as_expert()`) into specialized `~4.2 MB` domain experts (General Chat, Math/Logic, Grounded/Search, Coding, Action Router) behind a lightweight router.
+- **Phase 5** *(Future)*: Adaptive Loop-2 early-exit inference + 1-bit bit-packed exporter (`~4.2 MB` core + INT8 vocab) for offline Android / PWA (WebAssembly/WebGPU) deployment.
 
 ---
 
