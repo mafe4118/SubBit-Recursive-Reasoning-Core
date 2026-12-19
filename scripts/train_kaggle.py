@@ -165,7 +165,34 @@ def _save_ckpt(path: Path, model: torch.nn.Module, extra: dict | None = None) ->
     if extra:
         payload.update(extra)
     path.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(payload, path)
+    # Write then rename, so a session killed mid-save cannot corrupt the checkpoint we resume from.
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(payload, tmp)
+    os.replace(tmp, path)
+
+
+def _time_is_up(deadline: float | None, device: torch.device, is_ddp: bool) -> bool:
+    """True once the time budget is spent. Rank 0 decides, so every rank stops on the same step."""
+    if deadline is None:
+        return False
+    stop = time.perf_counter() >= deadline
+    if is_ddp:
+        flag = torch.tensor([int(stop)], device=device)
+        dist.broadcast(flag, src=0)
+        stop = bool(flag.item())
+    return stop
+
+
+def _write_run_metrics(save_dir: Path, stage: str, step: int, total_steps: int, history: list[dict]) -> None:
+    save_dir.mkdir(parents=True, exist_ok=True)
+    report = {
+        "stage": stage,
+        "step": step,
+        "total_steps": total_steps,
+        "complete": step >= total_steps,
+        "history": history,
+    }
+    (save_dir / "metrics.json").write_text(json.dumps(report, indent=2))
 
 
 def _make_adamw(model: torch.nn.Module, lr: float) -> torch.optim.Optimizer:
@@ -208,6 +235,8 @@ def run_pretrain_or_qat(
     world_size: int,
     is_ddp: bool,
 ) -> None:
+    # Counted from the start of the stage, so model conversion and stream skipping use up budget too.
+    deadline = time.perf_counter() + args.max_hours * 3600.0 if args.max_hours > 0 else None
     use_amp, amp_dtype, use_scaler = _amp_config(device)
     amp_label = "BF16" if (use_amp and amp_dtype == torch.bfloat16) else ("FP16" if use_amp else "FP32")
     tok = SimpleTokenizer.from_file(args.data_dir / "tokenizer.json")
@@ -292,6 +321,8 @@ def run_pretrain_or_qat(
     best_val_loss = float("inf")
     skip_docs = 0
     saved_opt_state = None
+    saved_scaler_state = None
+    history: list[dict] = []
     if latest_path.exists() and not args.dry_run:
         res = torch.load(latest_path, map_location="cpu", weights_only=False)
         model.load_state_dict(res["state_dict"])
@@ -299,8 +330,18 @@ def run_pretrain_or_qat(
         best_val_loss = float(res.get("best_val_loss", float("inf")))
         skip_docs = int(res.get("skip_docs", 0))
         saved_opt_state = res.get("optimizer")
+        saved_scaler_state = res.get("scaler")
+        history = list(res.get("history") or [])
+        saved_total = res.get("total_steps")
+        if saved_total is not None and int(saved_total) != total_steps:
+            raise ValueError(
+                f"{latest_path} was saved by a {saved_total}-step run, but these settings give {total_steps} steps. "
+                "Resuming would change the learning-rate schedule; use the same --target-tokens, batch and GPU count."
+            )
+        if not best_path.exists():
+            best_val_loss = float("inf")  # best.pt did not travel with latest.pt, so let the next eval recreate it
         if rank == 0:
-            print(f"Resumed {stage} from step {start_step}")
+            print(f"Resumed {stage} from step {start_step}/{total_steps}")
 
     model = model.to(device)
     if rank == 0:
@@ -322,6 +363,8 @@ def run_pretrain_or_qat(
             if rank == 0:
                 print(f"Warning: could not restore optimizer state ({exc}); continuing with fresh optimizer.")
     scaler = torch.amp.GradScaler("cuda", enabled=use_scaler)
+    if saved_scaler_state:
+        scaler.load_state_dict(saved_scaler_state)
 
     ds = StreamingPackedPretrainDataset(
         args.data_dir / "tokenizer.json",
@@ -334,10 +377,10 @@ def run_pretrain_or_qat(
     )
     it = iter(ds)
     ctx = torch.amp.autocast("cuda", dtype=amp_dtype) if use_amp else nullcontext()
-    history: list[dict] = []
 
     model.train()
     t_start = time.perf_counter()
+    last_step = start_step
     for step in range(start_step + 1, total_steps + 1):
         lr_now = _lr_for_step(step - 1, total_steps, args.lr)
         for g in optimizer.param_groups:
@@ -381,8 +424,10 @@ def run_pretrain_or_qat(
         if torch.isfinite(total_norm):
             scaler.step(optimizer)
         scaler.update()
+        last_step = step
+        stop_now = _time_is_up(deadline, device, is_ddp)
 
-        if rank == 0 and (step % eval_every_steps == 0 or step == total_steps):
+        if rank == 0 and (step % eval_every_steps == 0 or step == total_steps or stop_now):
             val_s = TokenBatchSampler(args.data_dir / "val_tokens.npy", batch_size, seq_len, seed=args.seed + 1)
             val_loss, val_ppl, loop_metrics = evaluate_lm(
                 model, val_s, device, 4 if args.dry_run else 20, use_amp, amp_dtype
@@ -394,16 +439,6 @@ def run_pretrain_or_qat(
             if is_best:
                 best_val_loss = val_loss
                 _save_ckpt(best_path, model, {"step": step, "val_loss": val_loss})
-            _save_ckpt(
-                latest_path,
-                model,
-                {
-                    "step": step,
-                    "best_val_loss": best_val_loss,
-                    "skip_docs": ds.docs_seen,
-                    "optimizer": optimizer.state_dict(),
-                },
-            )
             entry = {
                 "step": step,
                 "tokens": step * tokens_per_step,
@@ -415,16 +450,36 @@ def run_pretrain_or_qat(
                 "loop_metrics": loop_metrics,
             }
             history.append(entry)
+            _save_ckpt(
+                latest_path,
+                model,
+                {
+                    "step": step,
+                    "best_val_loss": best_val_loss,
+                    "skip_docs": ds.docs_seen,
+                    "optimizer": optimizer.state_dict(),
+                    "scaler": scaler.state_dict(),
+                    "total_steps": total_steps,
+                    "history": history,
+                },
+            )
+            _write_run_metrics(save_dir, stage, step, total_steps, history)
             print(
                 f"[{stage}] step {step}/{total_steps} ({entry['tokens']:,} tok) | "
                 f"val={val_loss:.4f} (ppl={val_ppl:.2f}) | loop_ppls={loop_ppls} | {tok_sec:,.0f} tok/s"
             )
         if is_ddp:
             dist.barrier()
+        if stop_now and step < total_steps:
+            if rank == 0:
+                print(
+                    f"[{stage}] Time budget of {args.max_hours:g} h reached: saved {latest_path} at step "
+                    f"{step}/{total_steps}. Run the same command again to continue."
+                )
+            break
 
     if rank == 0:
-        save_dir.mkdir(parents=True, exist_ok=True)
-        (save_dir / "metrics.json").write_text(json.dumps({"stage": stage, "history": history}, indent=2))
+        _write_run_metrics(save_dir, stage, last_step, total_steps, history)
 
 
 def run_sft(
@@ -590,6 +645,12 @@ def main() -> None:
     parser.add_argument("--grad-accum", type=int, default=2)
     parser.add_argument("--steps", type=int, default=3000)
     parser.add_argument("--eval-every", type=int, default=200)
+    parser.add_argument(
+        "--max-hours",
+        type=float,
+        default=0.0,
+        help="pretrain/qat: save and exit cleanly after this many hours (0 = no limit); rerun to resume",
+    )
     parser.add_argument("--lr", type=float, default=5e-4)
     parser.add_argument("--deep-sup", type=float, default=0.2)
     parser.add_argument("--distill-alpha", type=float, default=0.0)
