@@ -82,6 +82,22 @@ def test_resume_refuses_a_different_schedule(run) -> None:
         run("pretrain", steps=STEPS + 4)
 
 
+@pytest.mark.parametrize(
+    ("flags", "named"),
+    [
+        (["--qk-norm"], "qk_norm"),
+        (["--optimizer", "muon"], "optimizer"),
+        (["--seed", "7"], "seed"),
+        (["--stream-seed", "7"], "stream_seed"),
+        (["--num-loops", "3"], "num_loops"),
+    ],
+)
+def test_resume_refuses_different_settings(run, flags: list[str], named: str) -> None:
+    run("pretrain", "--max-hours", TINY_HOURS)
+    with pytest.raises(ValueError, match=f"different settings.*{named}: saved"):
+        run("pretrain", *flags)
+
+
 def test_resume_recreates_missing_best_checkpoint(run) -> None:
     run("pretrain", "--max-hours", TINY_HOURS)
     best = run.save / "fp32" / "best.pt"
@@ -98,10 +114,14 @@ def test_old_checkpoints_without_new_fields_still_resume(run) -> None:
     run("pretrain", "--max-hours", TINY_HOURS)
     latest = run.save / "fp32" / "latest.pt"
     ckpt = torch.load(latest, map_location="cpu", weights_only=False)
-    for key in ("scaler", "total_steps", "history"):
+    for key in ("scaler", "total_steps", "history", "data_recipe", "settings"):
         del ckpt[key]
     torch.save(ckpt, latest)
-    run("pretrain")
+    with pytest.raises(ValueError, match="--data-recipe v10"):  # it was trained on the old recipe
+        run("pretrain")
+    with pytest.raises(ValueError, match="optimizer"):
+        run("pretrain", "--data-recipe", "v10", "--optimizer", "muon")
+    run("pretrain", "--data-recipe", "v10")
     assert _metrics(run.save / "fp32")["complete"] is True
 
 

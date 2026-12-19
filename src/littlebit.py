@@ -37,6 +37,95 @@ def sign_ste(x: torch.Tensor) -> torch.Tensor:
     return x + (b - x).detach()
 
 
+def _sign(x: torch.Tensor) -> torch.Tensor:
+    return torch.where(x >= 0, torch.ones_like(x), -torch.ones_like(x))
+
+
+def greedy_binary_factorize(
+    W: torch.Tensor,
+    rank: int,
+    inner_iters: int = 20,
+    scale_iters: int = 3,
+) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor, torch.Tensor]:
+    """Fit W ~= diag(s_row) sign(U) diag(s_lat) sign(V) diag(s_col), one binary rank-1 term at a time.
+
+    Taking signs of singular vectors throws away the error that rounding causes. Here each new term is
+    fitted to the remaining error, so extra rank keeps helping.
+    """
+    m, n = W.shape
+    s_row = W.abs().mean(dim=1).clamp_min(1e-6)
+    resid = W / s_row.unsqueeze(1)
+    s_col = resid.abs().mean(dim=0).clamp_min(1e-6)
+    resid = resid / s_col
+    us, vs = [], []
+    for _ in range(rank):
+        v = _sign(resid[resid.pow(2).sum(dim=1).argmax()])
+        best = -1.0
+        for _ in range(inner_iters):
+            a = resid @ v
+            u = _sign(a)
+            b = u @ resid
+            v = _sign(b)
+            val = float(b.abs().sum())
+            if val <= best * (1.0 + 1e-6):
+                break
+            best = val
+        resid = resid - (val / (m * n)) * torch.outer(u, v)
+        us.append(a / a.norm().clamp_min(1e-8))  # unit-norm latents, the same scale SVID uses
+        vs.append(b / b.norm().clamp_min(1e-8))
+    U, V = torch.stack(us, dim=1), torch.stack(vs)
+    u, v = _sign(U), _sign(V)
+
+    # Refit all latent scales jointly (least squares), alternating with the row and column scales
+    ridge = torch.eye(rank)
+    for _ in range(scale_iters):
+        left, right = s_row.unsqueeze(1) * u, v * s_col
+        gram = (left.T @ left) * (right @ right.T)
+        s_lat = torch.linalg.solve(gram + 1e-4 * gram.diagonal().mean() * ridge, ((left.T @ W) * right).sum(dim=1))
+        part = (u * s_lat) @ right
+        s_row = (W * part).sum(dim=1) / part.pow(2).sum(dim=1).clamp_min(1e-8)
+        part = (s_row.unsqueeze(1) * u * s_lat) @ v
+        s_col = (W * part).sum(dim=0) / part.pow(2).sum(dim=0).clamp_min(1e-8)
+    return U, V, s_row, s_lat, s_col
+
+
+class TernaryLinear(nn.Module):
+    """Full-rank BitNet b1.58 weights {-1, 0, +1} with one scale per matrix. Activations stay FP, as in LittleBit."""
+
+    def __init__(self, in_features: int, out_features: int) -> None:
+        super().__init__()
+        self.in_features = in_features
+        self.out_features = out_features
+        self.weight = nn.Parameter(torch.empty(out_features, in_features))
+        nn.init.normal_(self.weight, mean=0.0, std=0.02)
+
+    @classmethod
+    def from_linear(cls, linear: nn.Linear) -> TernaryLinear:
+        if linear.bias is not None:
+            raise ValueError("TernaryLinear has no bias")
+        layer = cls(linear.in_features, linear.out_features)
+        with torch.no_grad():
+            layer.weight.copy_(linear.weight.detach().float().cpu())
+        return layer
+
+    def quantized_weight(self) -> torch.Tensor:
+        w = self.weight.float()
+        scale = w.abs().mean().clamp_min(1e-5)
+        q = (w / scale).clamp(-1.0, 1.0).round() * scale
+        return w + (q - w).detach()
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return torch.matmul(x, self.quantized_weight().t().to(x.dtype))
+
+    def effective_bpw(self, include_scales: bool = True) -> dict[str, float | int]:
+        bits = math.log2(3.0)
+        extra = 32.0 / (self.in_features * self.out_features) if include_scales else 0.0
+        return {"rank": min(self.in_features, self.out_features), "binary_bpw": bits, "total_bpw": bits + extra}
+
+    def scale_parameters(self) -> Iterator[nn.Parameter]:
+        return iter(())
+
+
 class LittleBitLinear(nn.Module):
     """Sub-1-bit linear layer via binarized low-rank latent factorization + multi-scale compensation.
 
@@ -85,8 +174,15 @@ class LittleBitLinear(nn.Module):
         linear: nn.Linear,
         target_bpw: float = 0.75,
         rank: int | None = None,
+        init: str = "svid",
     ) -> LittleBitLinear:
-        """Initialize LittleBitLinear from an FP32 nn.Linear via Dual-SVID."""
+        """Initialize LittleBitLinear from an FP32 nn.Linear.
+
+        init="svid": signs of the top singular vectors (Dual-SVID), as used for v7-v10.
+        init="greedy": fit one binary factor pair at a time to what the previous ones left over.
+        """
+        if init not in ("svid", "greedy"):
+            raise ValueError(f"Unknown init: {init!r}")
         out_f, in_f = linear.weight.shape
         layer = cls(
             in_features=in_f,
@@ -97,6 +193,16 @@ class LittleBitLinear(nn.Module):
         )
         with torch.no_grad():
             W = linear.weight.detach().float().cpu()
+            if init == "greedy":
+                U, V, s_row, s_lat, s_col = greedy_binary_factorize(W, layer.rank)
+                layer.U.copy_(U)
+                layer.V.copy_(V)
+                layer.s_row.copy_(s_row)
+                layer.s_lat.copy_(s_lat)
+                layer.s_col.copy_(s_col)
+                if linear.bias is not None and layer.bias is not None:
+                    layer.bias.copy_(linear.bias.detach().float().cpu())
+                return layer
             s_row = W.abs().mean(dim=1).clamp_min(1e-6)
             W_r = W / s_row.unsqueeze(1)
             s_col = W_r.abs().mean(dim=0).clamp_min(1e-6)

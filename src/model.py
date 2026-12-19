@@ -26,6 +26,8 @@ class LittleBitRecursiveConfig:
     use_littlebit: bool = True
     use_loop_check: bool = True
     dropout: float = 0.0
+    qk_norm: bool = False
+    quant: str = "littlebit"  # how use_littlebit layers are stored: "littlebit" or full-rank "ternary"
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -52,6 +54,8 @@ class LittleBitRecursiveLM(nn.Module):
                 use_littlebit=config.use_littlebit,
                 use_loop_check=config.use_loop_check,
                 dropout=config.dropout,
+                qk_norm=config.qk_norm,
+                quant=config.quant,
             )
             self.blocks = None
         else:
@@ -66,6 +70,8 @@ class LittleBitRecursiveLM(nn.Module):
                         use_littlebit=config.use_littlebit,
                         use_loop_check=(config.use_loop_check and idx == config.n_blocks - 1),
                         dropout=config.dropout,
+                        qk_norm=config.qk_norm,
+                        quant=config.quant,
                     )
                     for idx in range(config.n_blocks)
                 ]
@@ -289,14 +295,16 @@ class LittleBitRecursiveLM(nn.Module):
 def convert_fp32_to_littlebit(
     fp32_model: LittleBitRecursiveLM | nn.Module,
     target_bpw: float = 0.75,
+    init: str = "svid",
+    quant: str = "littlebit",
 ) -> LittleBitRecursiveLM:
-    """Convert an FP32 LittleBitRecursiveLM (or DDP-wrapped) into Dual-SVID LittleBit for QAT."""
+    """Convert an FP32 LittleBitRecursiveLM (or DDP-wrapped) into LittleBit (or ternary) layers for QAT."""
     from dataclasses import replace
 
-    from .littlebit import LittleBitLinear
+    from .littlebit import LittleBitLinear, TernaryLinear
 
     raw_model = getattr(fp32_model, "module", fp32_model)
-    new_cfg = replace(raw_model.config, use_littlebit=True, target_bpw=target_bpw)
+    new_cfg = replace(raw_model.config, use_littlebit=True, target_bpw=target_bpw, quant=quant)
     lb_model = LittleBitRecursiveLM(new_cfg)
 
     with torch.no_grad():
@@ -323,9 +331,9 @@ def convert_fp32_to_littlebit(
             for attr in ("q_proj", "k_proj", "v_proj", "o_proj", "w_gate", "w_up", "w_down"):
                 src_lin = getattr(src_b, attr)
                 if isinstance(src_lin, nn.Linear):
-                    setattr(
-                        dst_b,
-                        attr,
-                        LittleBitLinear.from_linear(src_lin, target_bpw=target_bpw),
-                    )
+                    if quant == "ternary":
+                        new_lin = TernaryLinear.from_linear(src_lin)
+                    else:
+                        new_lin = LittleBitLinear.from_linear(src_lin, target_bpw=target_bpw, init=init)
+                    setattr(dst_b, attr, new_lin)
     return lb_model

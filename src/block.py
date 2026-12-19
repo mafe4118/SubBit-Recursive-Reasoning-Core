@@ -10,7 +10,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-from .littlebit import LittleBitLinear, RMSNorm
+from .littlebit import LittleBitLinear, RMSNorm, TernaryLinear
 from .loop_check import LoopCheck
 
 
@@ -51,6 +51,12 @@ def apply_rope(
     return q_rot, k_rot
 
 
+def _unit_rms(x: torch.Tensor, eps: float = 1e-6) -> torch.Tensor:
+    """Parameter-free RMS normalization of each head's query/key, computed in FP32."""
+    x32 = x.float()
+    return (x32 * torch.rsqrt(x32.pow(2).mean(dim=-1, keepdim=True) + eps)).to(x.dtype)
+
+
 class RecursiveExpertBlock(nn.Module):
     """Self-contained recursive Transformer block using LittleBit linear layers and LoopCheck.
 
@@ -68,8 +74,14 @@ class RecursiveExpertBlock(nn.Module):
         use_littlebit: bool = True,
         use_loop_check: bool = True,
         dropout: float = 0.0,
+        qk_norm: bool = False,
+        quant: str = "littlebit",
     ) -> None:
         super().__init__()
+        if quant not in ("littlebit", "ternary"):
+            raise ValueError(f"Unknown quant: {quant!r}")
+        self.qk_norm = qk_norm
+        self.quant = quant
         if d_model % n_heads != 0:
             raise ValueError(f"d_model ({d_model}) must be divisible by n_heads ({n_heads})")
 
@@ -105,6 +117,8 @@ class RecursiveExpertBlock(nn.Module):
         self._mask_cache: dict[tuple[int, str, torch.dtype], torch.Tensor] = {}
 
     def _make_linear(self, in_f: int, out_f: int) -> nn.Module:
+        if self.use_littlebit and self.quant == "ternary":
+            return TernaryLinear(in_f, out_f)
         if self.use_littlebit:
             return LittleBitLinear(in_f, out_f, target_bpw=self.target_bpw, bias=False)
         return nn.Linear(in_f, out_f, bias=False)
@@ -122,6 +136,8 @@ class RecursiveExpertBlock(nn.Module):
         k = self.k_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
         v = self.v_proj(x).view(bsz, seq_len, self.n_heads, self.head_dim).transpose(1, 2)
 
+        if self.qk_norm:
+            q, k = _unit_rms(q), _unit_rms(k)
         q, k = apply_rope(q, k, cos, sin)
 
         if x.device.type == "cuda":
@@ -217,7 +233,7 @@ class RecursiveExpertBlock(nn.Module):
             self.w_up,
             self.w_down,
         ):
-            if isinstance(module, LittleBitLinear):
+            if isinstance(module, (LittleBitLinear, TernaryLinear)):
                 yield from module.scale_parameters()
         yield from self.norm1.parameters()
         yield from self.norm2.parameters()
@@ -245,7 +261,7 @@ class RecursiveExpertBlock(nn.Module):
         total_bits = 0
 
         for m in linears:
-            if isinstance(m, LittleBitLinear):
+            if isinstance(m, (LittleBitLinear, TernaryLinear)):
                 n_w = m.in_features * m.out_features
                 bpw = m.effective_bpw(include_scales=True)
                 logical_params += n_w

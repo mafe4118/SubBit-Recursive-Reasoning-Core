@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import hashlib
+import itertools
 import json
 import random
 import re
@@ -60,13 +62,19 @@ def train_v8_tokenizer_and_val(
     vocab_size: int = 8192,
     val_tokens_target: int = 500_000,
     seed: int = 42,
+    recipe: str = "v10",
 ) -> dict[str, Path]:
-    """Train 8,192-vocab BPE tokenizer (with tool/context tokens) and build 500k val shard."""
+    """Train the BPE tokenizer (with tool/context tokens) and build the validation shard.
+
+    recipe="v10" takes validation from rows that pretraining also reads; "clean" uses held-out text only.
+    """
     from datasets import load_dataset
 
     out_dir = Path(out_dir)
     tok_path = out_dir / "tokenizer.json"
     val_npy = out_dir / "val_tokens.npy"
+    if recipe == "clean" and tok_path.exists():
+        return _add_clean_val(out_dir)
     if tok_path.exists() and val_npy.exists():
         return {"tokenizer": tok_path, "val_tokens": val_npy}
 
@@ -114,9 +122,11 @@ def train_v8_tokenizer_and_val(
             vocab_size=vocab_size,
             extra_special_tokens=TOOL_SPECIAL_TOKENS,
         )
+    if recipe == "clean":
+        return _add_clean_val(out_dir)
     tok = SimpleTokenizer.from_file(tok_path)
 
-    # Deterministic held-out validation shard (~500k tokens)
+    # Deterministic validation shard (~500k tokens); these rows are also in the "v10" training stream
     rng = random.Random(seed + 999)
     val_pool = edu_docs[-800:] + wiki_docs[-800:] + smol_docs[-400:]
     rng.shuffle(val_pool)
@@ -131,8 +141,44 @@ def train_v8_tokenizer_and_val(
     return {"tokenizer": tok_path, "val_tokens": val_npy}
 
 
+def _add_clean_val(out_dir: Path) -> dict[str, Path]:
+    from .clean_val import collect_clean_val_texts, ensure_clean_val  # clean_val imports this module
+
+    tok_path = out_dir / "tokenizer.json"
+    ensure_clean_val(out_dir, SimpleTokenizer.from_file(tok_path), collect_clean_val_texts)
+    return {"tokenizer": tok_path, "val_tokens": out_dir / "val_tokens.npy"}
+
+
+# "clean" recipe: share of *tokens* per source. No source is repeated within 1B tokens.
+CLEAN_TOKEN_SHARES: dict[str, float] = {"edu": 0.80, "wiki": 0.15, "chat": 0.05}
+EDU_SAMPLE_GLOB = "sample/10BT/{:03d}_00000.parquet"
+EDU_TRAIN_FILES: list[str] = [EDU_SAMPLE_GLOB.format(i) for i in range(13)]
+EDU_VAL_FILE: str = EDU_SAMPLE_GLOB.format(13)  # never used for training
+
+
+def is_held_out_article(title: str) -> bool:
+    """Deterministically reserve ~2% of Simple Wikipedia articles for validation."""
+    return int(hashlib.md5(title.strip().lower().encode("utf-8")).hexdigest(), 16) % 50 == 0
+
+
+def chat_row_to_text(row: dict) -> str:
+    """Render one SmolTalk row with the same User:/Assistant: labels used in SFT."""
+    names = {"user": "User", "assistant": "Assistant", "system": "System"}
+    return "\n".join(
+        f"{names.get(m.get('role'), 'User')}: {(m.get('content') or '').strip()}"
+        for m in row.get("messages") or []
+        if (m.get("content") or "").strip()
+    )
+
+
 class StreamingPackedPretrainDataset(IterableDataset):
-    """DDP-sharded streaming dataset packing FineWeb-Edu (70%), SimpleWiki (20%), SmolTalk (10%)."""
+    """DDP-sharded streaming dataset that packs documents into (seq_len + 1)-token windows.
+
+    recipe="v10":   what v8-v10 trained on: 70/20/10% of *documents* from FineWeb-Edu, SimpleWiki and the
+                    2,260-row SmolTalk everyday set (~79 passes in 1B tokens), documents cut at 4,000 characters.
+    recipe="clean": token shares from CLEAN_TOKEN_SHARES, whole documents, a ~410k-row chat set, always-seeded
+                    shuffling, and validation documents excluded.
+    """
 
     def __init__(
         self,
@@ -145,8 +191,15 @@ class StreamingPackedPretrainDataset(IterableDataset):
         stream_seed: int | None = None,
         max_stream_retries: int = 8,
         retry_backoff_sec: float = 1.0,
+        recipe: str = "v10",
+        shuffle_windows: int = 2048,
     ) -> None:
         super().__init__()
+        if recipe not in ("v10", "clean"):
+            raise ValueError(f"Unknown data recipe: {recipe!r}")
+        self.recipe = recipe
+        self.shuffle_windows = shuffle_windows
+        self.tokens_by_source: dict[str, int] = {k: 0 for k in CLEAN_TOKEN_SHARES}
         self.tok = SimpleTokenizer.from_file(tok_path)
         self.seq_len = seq_len
         self.rank = rank
@@ -239,7 +292,85 @@ class StreamingPackedPretrainDataset(IterableDataset):
             if len(txt) >= 80:
                 yield txt[:4000]
 
+    def _open_clean_stream(self, src: str, cycle: int) -> Iterator[str]:
+        from datasets import load_dataset
+
+        seed = (self.stream_seed if self.stream_seed is not None else 42) + cycle
+        if src == "edu":
+            ds = load_dataset("HuggingFaceFW/fineweb-edu", data_files=EDU_TRAIN_FILES, split="train", streaming=True)
+        elif src == "wiki":
+            ds = load_dataset("wikimedia/wikipedia", "20231101.simple", split="train", streaming=True)
+        else:
+            ds = load_dataset("HuggingFaceTB/smoltalk", "smol-magpie-ultra", split="train", streaming=True)
+        for row in ds.shuffle(seed=seed, buffer_size=2000):
+            if src == "wiki" and is_held_out_article(row.get("title") or ""):
+                continue
+            txt = chat_row_to_text(row) if src == "chat" else (row.get("text") or "").strip()
+            if len(txt) >= 80:
+                yield txt
+
+    def _iter_clean_documents(self) -> Iterator[tuple[str, str]]:
+        """Yield (source, text), always from the source furthest below its token share."""
+        cycles = {k: 0 for k in CLEAN_TOKEN_SHARES}
+        chars = {k: 0 for k in CLEAN_TOKEN_SHARES}  # chars track tokens closely and need no tokenizing
+        errors = {k: 0 for k in CLEAN_TOKEN_SHARES}
+        used = {k: 0 for k in CLEAN_TOKEN_SHARES}  # documents taken in the current pass
+        streams = {k: self._open_clean_stream(k, 0) for k in CLEAN_TOKEN_SHARES}
+        while True:
+            src = min(CLEAN_TOKEN_SHARES, key=lambda k: chars[k] / CLEAN_TOKEN_SHARES[k])
+            try:
+                txt = next(streams[src])
+                errors[src] = 0
+            except StopIteration:
+                cycles[src] += 1
+                used[src] = 0
+                print(f"[rank {self.rank}] Source '{src}' is exhausted; starting pass {cycles[src] + 1}")
+                streams[src] = self._open_clean_stream(src, cycles[src])
+                continue
+            except Exception as exc:
+                errors[src] += 1
+                if errors[src] > self.max_stream_retries:
+                    raise
+                delay = min(15.0, self.retry_backoff_sec * (2 ** (errors[src] - 1)))
+                print(f"[rank {self.rank}] Stream '{src}' error ({exc}); retry {errors[src]} in {delay:.1f}s")
+                time.sleep(delay)
+                # Same seed gives the same order, so skipping what was used neither repeats nor loses documents
+                streams[src] = itertools.islice(self._open_clean_stream(src, cycles[src]), used[src], None)
+                continue
+            used[src] += 1
+            chars[src] += len(txt)
+            yield src, txt
+
+    def _iter_clean_windows(self) -> Iterator[list[int]]:
+        need = self.seq_len + 1
+        rng = random.Random((self.stream_seed if self.stream_seed is not None else 42) * 1000 + self.rank)
+        pool: list[list[int]] = []  # shuffles windows, so one long document does not fill a whole batch
+        buf: list[int] = []
+        for doc_idx, (src, doc) in enumerate(self._iter_clean_documents()):
+            self.docs_seen = doc_idx + 1
+            if doc_idx < self.skip_docs or (doc_idx % self.world_size) != self.rank:
+                continue
+            ids = self.tok.encode(doc, add_bos=False, add_eos=False)
+            self.tokens_by_source[src] += len(ids) + 2
+            buf += [self.tok.bos_id, *ids, self.tok.eos_id]
+            pos = 0
+            while len(buf) - pos >= need:
+                window = buf[pos : pos + need]
+                pos += self.seq_len
+                if len(pool) < self.shuffle_windows:
+                    pool.append(window)
+                else:
+                    j = rng.randrange(len(pool))
+                    yield pool[j]
+                    pool[j] = window
+            buf = buf[pos:]
+
     def __iter__(self) -> Iterator[tuple[torch.Tensor, torch.Tensor]]:
+        if self.recipe == "clean" and not self.synthetic_only:
+            for window in self._iter_clean_windows():
+                t = torch.tensor(window, dtype=torch.long)
+                yield t[:-1], t[1:]
+            return
         buf: list[int] = []
         need = self.seq_len + 1
         for doc_idx, doc in enumerate(self._iter_documents()):

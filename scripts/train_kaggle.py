@@ -23,6 +23,7 @@ import torch.nn.functional as F
 from torch.nn.parallel import DistributedDataParallel as DDP
 
 from src.chat_data import ChatBatchSampler
+from src.clean_val import has_clean_val
 from src.data import TokenBatchSampler
 from src.device import device_name, get_device
 from src.model import (
@@ -30,6 +31,7 @@ from src.model import (
     LittleBitRecursiveLM,
     convert_fp32_to_littlebit,
 )
+from src.optim import MuonAdamW
 from src.streaming_data import (
     StreamingPackedPretrainDataset,
     build_prose_replay_shard,
@@ -206,6 +208,53 @@ def _make_adamw(model: torch.nn.Module, lr: float) -> torch.optim.Optimizer:
     )
 
 
+_HIDDEN_LAYERS = ("q_proj", "k_proj", "v_proj", "o_proj", "w_gate", "w_up", "w_down")
+
+
+def _make_muon(model: torch.nn.Module, lr: float, muon_lr: float) -> torch.optim.Optimizer:
+    """Muon on the FP32 attention/MLP matrices; AdamW with the usual lr on embeddings, head, norms and scalars."""
+    hidden, decay, no_decay = [], [], []
+    for name, p in model.named_parameters():
+        if not p.requires_grad:
+            continue
+        parts = name.split(".")
+        if p.ndim == 2 and parts[-1] == "weight" and len(parts) >= 2 and parts[-2] in _HIDDEN_LAYERS:
+            hidden.append(p)
+        else:
+            (decay if p.ndim >= 2 else no_decay).append(p)
+    if not hidden:
+        raise ValueError("Muon found no FP32 hidden matrices; it is only meant for FP32 pretraining")
+    return MuonAdamW(
+        [
+            {"params": hidden, "kind": "muon", "lr_scale": muon_lr / lr, "weight_decay": 0.0},
+            {"params": decay, "weight_decay": 0.01},
+            {"params": no_decay, "weight_decay": 0.0},
+        ],
+        lr=lr,
+    )
+
+
+class TokenFileDataset:
+    """Reads pre-tokenized (seq_len + 1)-token windows in order, so every ablation sees identical data."""
+
+    def __init__(self, path: Path, rank: int, world_size: int, skip: int, seq_len: int, needed: int) -> None:
+        self.windows = np.load(path, mmap_mode="r")
+        self.rank, self.world_size = rank, world_size
+        self.docs_seen = skip
+        if self.windows.ndim != 2 or self.windows.shape[1] != seq_len + 1:
+            raise ValueError(f"{path} must have shape (n, {seq_len + 1}), found {self.windows.shape}")
+        if needed > len(self.windows):
+            raise ValueError(f"{path} has {len(self.windows):,} windows but this run needs {needed:,}")
+
+    def __iter__(self):
+        for i in range(self.docs_seen, len(self.windows)):
+            if i % self.world_size == self.rank:
+                # Round up to a full round over all ranks, so a resumed run repeats no rank's last window
+                self.docs_seen = (i // self.world_size + 1) * self.world_size
+                w = torch.from_numpy(self.windows[i].astype(np.int64))
+                yield w[:-1], w[1:]
+
+
 def run_tokenizer_stage(args: argparse.Namespace, rank: int, is_ddp: bool) -> None:
     if rank == 0:
         if args.dry_run:
@@ -221,10 +270,29 @@ def run_tokenizer_stage(args: argparse.Namespace, rank: int, is_ddp: bool) -> No
             np.save(args.data_dir / "val_tokens.npy", arr)
             print(f"[dry-run] Tokenizer & val shard saved to {args.data_dir}")
         else:
-            paths = train_v8_tokenizer_and_val(args.data_dir, vocab_size=args.vocab_size, seed=args.seed)
-            print(f"Tokenizer & 500k val shard ready: {paths}")
+            paths = train_v8_tokenizer_and_val(
+                args.data_dir, vocab_size=args.vocab_size, seed=args.seed, recipe=args.data_recipe
+            )
+            print(f"Tokenizer & validation shard ready: {paths}")
     if is_ddp:
         dist.barrier()
+
+
+def _check_resume(path: Path, res: dict, model: torch.nn.Module, data_recipe: str, settings: dict) -> None:
+    """Refuse to continue a checkpoint with settings that would silently change the run."""
+    saved_recipe = res.get("data_recipe", "v10")  # checkpoints from before recipes existed used v10
+    if saved_recipe != data_recipe:
+        hint = " Pass --data-recipe v10 to continue it." if saved_recipe == "v10" else ""
+        raise ValueError(f"{path} was trained on data recipe {saved_recipe!r}, not {data_recipe!r}.{hint}")
+    saved = dict(res.get("settings") or {"optimizer": "adamw"})  # older checkpoints: AdamW, seeds not recorded
+    now = dict(settings)
+    # These change the model without changing any tensor shape, so load_state_dict cannot notice
+    saved_cfg = LittleBitRecursiveConfig(**res["config"])
+    for key in ("qk_norm", "num_loops", "n_heads"):
+        saved[key], now[key] = getattr(saved_cfg, key), getattr(model.config, key)
+    diff = [f"{k}: saved {v!r}, now {now[k]!r}" for k, v in saved.items() if k in now and v != now[k]]
+    if diff:
+        raise ValueError(f"{path} was saved with different settings ({'; '.join(diff)}). Use the saved ones to resume.")
 
 
 def run_pretrain_or_qat(
@@ -290,6 +358,7 @@ def run_pretrain_or_qat(
                 target_bpw=args.target_bpw,
                 use_littlebit=False,
                 use_loop_check=True,
+                qk_norm=args.qk_norm,
             )
             model = LittleBitRecursiveLM(cfg)
     else:
@@ -300,7 +369,9 @@ def run_pretrain_or_qat(
         fp32_model = fp32_model.to(device)
         val_s = TokenBatchSampler(args.data_dir / "val_tokens.npy", batch_size, seq_len, seed=args.seed + 1)
         fp32_loss, fp32_ppl, _ = evaluate_lm(fp32_model, val_s, device, 4 if args.dry_run else 20, use_amp, amp_dtype)
-        model = convert_fp32_to_littlebit(fp32_model.cpu(), target_bpw=args.target_bpw)
+        model = convert_fp32_to_littlebit(
+            fp32_model.cpu(), target_bpw=args.target_bpw, init=args.qat_init, quant=args.quant
+        )
         if args.distill_alpha > 0.0:
             teacher = fp32_model.to(device).eval()
             teacher.requires_grad_(False)
@@ -315,11 +386,18 @@ def run_pretrain_or_qat(
                 use_amp,
                 amp_dtype,
             )
-            print(f"FP32 val={fp32_loss:.4f} (ppl={fp32_ppl:.2f}) -> Immediate Dual-SVID val={svid_loss:.4f} (ppl={svid_ppl:.2f})")
+            print(f"FP32 val={fp32_loss:.4f} (ppl={fp32_ppl:.2f}) -> Converted, untrained val={svid_loss:.4f} (ppl={svid_ppl:.2f})")
 
+    data_recipe = f"file:{args.tokens_file.name}+{args.tokens_offset}" if args.tokens_file else args.data_recipe
+    if rank == 0 and data_recipe == "clean" and not args.dry_run and not has_clean_val(args.data_dir):
+        print(
+            f"WARNING: {args.data_dir / 'val_tokens.npy'} is not the held-out validation set, so val numbers may look "
+            "too good. Run --stage tokenizer in a new --data-dir to build it."
+        )
+    settings = {"optimizer": args.optimizer, "seed": args.seed, "stream_seed": args.stream_seed}
     start_step = 0
     best_val_loss = float("inf")
-    skip_docs = 0
+    skip_docs = args.skip_docs
     saved_opt_state = None
     saved_scaler_state = None
     history: list[dict] = []
@@ -338,6 +416,7 @@ def run_pretrain_or_qat(
                 f"{latest_path} was saved by a {saved_total}-step run, but these settings give {total_steps} steps. "
                 "Resuming would change the learning-rate schedule; use the same --target-tokens, batch and GPU count."
             )
+        _check_resume(latest_path, res, model, data_recipe, settings)
         if not best_path.exists():
             best_val_loss = float("inf")  # best.pt did not travel with latest.pt, so let the next eval recreate it
         if rank == 0:
@@ -355,7 +434,10 @@ def run_pretrain_or_qat(
     if is_ddp:
         model = DDP(model, device_ids=[device.index], find_unused_parameters=True)
 
-    optimizer = _make_adamw(model, args.lr)
+    if args.optimizer == "muon":
+        optimizer = _make_muon(model, args.lr, args.muon_lr)
+    else:
+        optimizer = _make_adamw(model, args.lr)
     if saved_opt_state is not None:
         try:
             optimizer.load_state_dict(saved_opt_state)
@@ -366,15 +448,21 @@ def run_pretrain_or_qat(
     if saved_scaler_state:
         scaler.load_state_dict(saved_scaler_state)
 
-    ds = StreamingPackedPretrainDataset(
-        args.data_dir / "tokenizer.json",
-        seq_len=seq_len,
-        rank=rank,
-        world_size=world_size,
-        skip_docs=skip_docs,
-        synthetic_only=args.dry_run,
-        stream_seed=args.stream_seed,
-    )
+    if args.tokens_file is not None:
+        first = args.tokens_offset // seq_len
+        needed = first + total_steps * grad_accum * batch_size * world_size
+        ds = TokenFileDataset(args.tokens_file, rank, world_size, max(first, skip_docs), seq_len, needed)
+    else:
+        ds = StreamingPackedPretrainDataset(
+            args.data_dir / "tokenizer.json",
+            seq_len=seq_len,
+            rank=rank,
+            world_size=world_size,
+            skip_docs=skip_docs,
+            synthetic_only=args.dry_run,
+            stream_seed=args.stream_seed,
+            recipe=args.data_recipe,
+        )
     it = iter(ds)
     ctx = torch.amp.autocast("cuda", dtype=amp_dtype) if use_amp else nullcontext()
 
@@ -384,7 +472,7 @@ def run_pretrain_or_qat(
     for step in range(start_step + 1, total_steps + 1):
         lr_now = _lr_for_step(step - 1, total_steps, args.lr)
         for g in optimizer.param_groups:
-            g["lr"] = lr_now
+            g["lr"] = lr_now * g.get("lr_scale", 1.0)
 
         optimizer.zero_grad(set_to_none=True)
         step_loss = 0.0
@@ -461,6 +549,8 @@ def run_pretrain_or_qat(
                     "scaler": scaler.state_dict(),
                     "total_steps": total_steps,
                     "history": history,
+                    "data_recipe": data_recipe,
+                    "settings": settings,
                 },
             )
             _write_run_metrics(save_dir, stage, step, total_steps, history)
@@ -656,6 +746,25 @@ def main() -> None:
     parser.add_argument("--distill-alpha", type=float, default=0.0)
     parser.add_argument("--distill-temp", type=float, default=2.0)
     parser.add_argument("--stream-seed", type=int, default=None)
+    parser.add_argument(
+        "--skip-docs",
+        type=int,
+        default=0,
+        help="with --init-from: start after this many documents ('skip_docs' in the old latest.pt, same recipe and seed)",
+    )
+    parser.add_argument(
+        "--data-recipe",
+        choices=["clean", "v10"],
+        default="clean",
+        help="clean: no repeated sources, whole documents, validation held out; v10: what v8-v10 trained on",
+    )
+    parser.add_argument("--tokens-file", type=Path, default=None, help="train on pre-tokenized windows (.npy)")
+    parser.add_argument("--tokens-offset", type=int, default=0, help="skip this many tokens of --tokens-file")
+    parser.add_argument("--optimizer", choices=["adamw", "muon"], default="adamw", help="pretrain optimizer")
+    parser.add_argument("--muon-lr", type=float, default=0.02)
+    parser.add_argument("--qk-norm", action="store_true")
+    parser.add_argument("--quant", choices=["littlebit", "ternary"], default="littlebit")
+    parser.add_argument("--qat-init", choices=["svid", "greedy"], default="svid", help="FP32 -> LittleBit conversion")
     parser.add_argument("--rebuild-sft", action="store_true")
     parser.add_argument("--prose-replay-ratio", type=float, default=0.15)
     parser.add_argument("--dropout", type=float, default=0.05)
